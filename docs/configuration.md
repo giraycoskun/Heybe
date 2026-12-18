@@ -89,7 +89,7 @@ Boolean flags accept `1`, `true`, `yes` or `on`.
 ## Config commands
 
 ```bash
-heybe config init                     # create config.toml
+heybe config init                     # create config.toml and print available settings
 heybe config init --jobs --scripts   # also create jobs.toml / scripts.toml
 heybe config init --all --force      # initialize or overwrite all files
 heybe config show                     # effective config as TOML
@@ -109,10 +109,12 @@ heybe config path --all               # all resolved paths
 heybe config edit                     # open in $VISUAL / $EDITOR
 ```
 
-Existing files are not overwritten unless `--force` is passed. `config edit`
-refuses to launch an interactive editor with `--no-input` or `--json` (unless
-`--dry-run` previews the command). Invalid TOML, unknown keys and bad values
-exit `2` with the offending key in the error.
+Existing files are not overwritten unless `--force` is passed. After
+initializing, `config init` prints the created paths and the available
+configuration in syntax-highlighted TOML. `config edit` refuses to launch an
+interactive editor with `--no-input` or `--json` (unless `--dry-run` previews
+the command). Invalid TOML, unknown keys and bad values exit `2` with the
+offending key in the error.
 
 `config set KEY VALUE` accepts any dotted key from the settings table above,
 validates the value with the same schema used at load time, creates

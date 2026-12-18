@@ -2,6 +2,13 @@
 
 All notable changes to Heybe are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `config init` now prints the available configuration as syntax-highlighted
+  TOML after creating files.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

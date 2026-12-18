@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from heybe.core.config import DEFAULT_CONFIG_TOML
 from heybe.core.runtime import Runtime
 from heybe.core.typer_utils import execute_action, new_group, runtime_from_context
 from heybe.modules.config.service import (
@@ -25,6 +26,12 @@ def _format_config_value(value: object) -> str:
     if isinstance(value, str):
         return json.dumps(value, ensure_ascii=False)
     return str(value)
+
+
+def _render_configuration(runtime: Runtime, toml_text: str) -> None:
+    from rich.syntax import Syntax
+
+    runtime.output.render(Syntax(toml_text, "toml", background_color="default", word_wrap=True))
 
 
 def _emit_config_change(runtime: Runtime, change: ConfigChange) -> None:
@@ -94,10 +101,15 @@ def _create_app() -> typer.Typer:
             if runtime.dry_run:
                 for path in created:
                     runtime.output.line(f"[dry-run] Would create {path}")
+                config_text = DEFAULT_CONFIG_TOML
             else:
                 for path in created:
                     runtime.output.line(str(path))
                 runtime.output.success("Configuration initialized.")
+                config_text = runtime.paths.config_file.read_text(encoding="utf-8")
+            runtime.output.line("")
+            runtime.output.line("Available configuration:")
+            _render_configuration(runtime, config_text)
 
     @app.command("show")
     def config_show(ctx: typer.Context) -> None:
