@@ -10,6 +10,14 @@
 
 ## Install
 
+=== "From PyPI"
+
+    ```bash
+    uv tool install heybe
+    # or: pipx install heybe
+    heybe --version
+    ```
+
 === "From a clone"
 
     ```bash

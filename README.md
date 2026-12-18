@@ -52,7 +52,18 @@ Target platforms:
 
 ## Installation
 
-Clone the repository and sync the development environment:
+Install the published package from PyPI:
+
+```bash
+uv tool install heybe
+# or
+pipx install heybe
+# or
+python -m pip install --user heybe
+heybe --version
+```
+
+To develop from source, clone the repository and sync the environment:
 
 ```bash
 git clone https://github.com/giraycoskun/Heybe.git
@@ -60,18 +71,13 @@ cd Heybe
 uv sync
 ```
 
-Run Heybe from the checkout:
+Run Heybe from the checkout, or install the local checkout as a standalone
+user tool:
 
 ```bash
 uv run heybe --help
 uv run heybe
-```
-
-Install it as a standalone user tool:
-
-```bash
 uv tool install .
-heybe --version
 ```
 
 Other supported entry points:
@@ -95,7 +101,7 @@ rm -rf ~/.config/heybe ~/.local/share/heybe ~/.local/state/heybe ~/.cache/heybe
 
 If you synchronized scheduled jobs, first disable or remove them and run
 `heybe jobs sync`, then delete any remaining `heybe-job-*` systemd user units or
-`com.heybe.job.*.plist` launchd agents. See [docs/scheduling.md](docs/scheduling.md).
+`com.heybe.job.*.plist` launchd agents. See [docs/scheduling.md](https://github.com/giraycoskun/Heybe/blob/dev/docs/scheduling.md).
 
 ## Quick start
 
@@ -175,7 +181,7 @@ heybe jobs history --limit 20
 heybe jobs logs disk-report
 ```
 
-See [docs/scheduling.md](docs/scheduling.md) for the supported cron subset,
+See [docs/scheduling.md](https://github.com/giraycoskun/Heybe/blob/dev/docs/scheduling.md) for the supported cron subset,
 systemd and launchd behavior, and platform limitations.
 
 ## CLI conventions
@@ -255,8 +261,8 @@ Heybe uses XDG-style paths on both macOS and Linux:
 XDG environment variables (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
 `XDG_STATE_HOME`, `XDG_CACHE_HOME`) are respected. Values follow this
 precedence: CLI option, environment variable, TOML configuration, built-in
-default. See [docs/configuration.md](docs/configuration.md) and
-[examples/config.toml](examples/config.toml).
+default. See [docs/configuration.md](https://github.com/giraycoskun/Heybe/blob/dev/docs/configuration.md) and
+[examples/config.toml](https://github.com/giraycoskun/Heybe/blob/dev/examples/config.toml).
 
 ## Custom scripts
 
@@ -277,7 +283,7 @@ env = { BACKUP_MODE = "${HEYBE_BACKUP_MODE}" }
 Environment values may reference environment variables as `${NAME}`; they are
 resolved at run time, and missing variables produce a clear configuration
 error. Sensitive environment keys are redacted from configuration output. See
-[examples/scripts.toml](examples/scripts.toml).
+[examples/scripts.toml](https://github.com/giraycoskun/Heybe/blob/dev/examples/scripts.toml).
 
 ## Notifications
 
@@ -294,7 +300,7 @@ export DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."
 printing secrets. HTTP requests use the configured timeout, treat Discord's
 200/204 responses as success, and report rate limits and HTTP failures clearly.
 The provider interface makes adding a second provider such as Telegram
-straightforward; see [docs/adding-a-command.md](docs/adding-a-command.md).
+straightforward; see [docs/adding-a-command.md](https://github.com/giraycoskun/Heybe/blob/dev/docs/adding-a-command.md).
 
 ## External tools
 
@@ -340,7 +346,7 @@ The test suite uses Typer's `CliRunner`, temporary XDG directories, fake or
 mocked external binaries, and mocked HTTP transports. It never sends real
 notifications or registers real scheduled jobs.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and the
+See [CONTRIBUTING.md](https://github.com/giraycoskun/Heybe/blob/dev/CONTRIBUTING.md), [AGENTS.md](https://github.com/giraycoskun/Heybe/blob/dev/AGENTS.md), and the
 documentation index below.
 
 ## Project layout
@@ -380,16 +386,16 @@ uv run mkdocs serve -a 127.0.0.1:8000   # live preview
 uv run mkdocs build --strict            # verify build
 ```
 
-- [Documentation home](docs/index.md)
-- [Getting started](docs/getting-started.md)
-- [Usage](docs/usage.md)
-- [Configuration](docs/configuration.md)
-- [Scheduling](docs/scheduling.md)
-- [Architecture](docs/architecture.md)
-- [Adding a command or adapter](docs/adding-a-command.md)
-- [Contributing](docs/development.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md)
+- [Documentation home](https://github.com/giraycoskun/Heybe/tree/dev/docs)
+- [Getting started](https://github.com/giraycoskun/Heybe/blob/dev/docs/getting-started.md)
+- [Usage](https://github.com/giraycoskun/Heybe/blob/dev/docs/usage.md)
+- [Configuration](https://github.com/giraycoskun/Heybe/blob/dev/docs/configuration.md)
+- [Scheduling](https://github.com/giraycoskun/Heybe/blob/dev/docs/scheduling.md)
+- [Architecture](https://github.com/giraycoskun/Heybe/blob/dev/docs/architecture.md)
+- [Adding a command or adapter](https://github.com/giraycoskun/Heybe/blob/dev/docs/adding-a-command.md)
+- [Contributing](https://github.com/giraycoskun/Heybe/blob/dev/docs/development.md)
+- [Troubleshooting](https://github.com/giraycoskun/Heybe/blob/dev/docs/troubleshooting.md)
+- [CONTRIBUTING.md](https://github.com/giraycoskun/Heybe/blob/dev/CONTRIBUTING.md) and [CHANGELOG.md](https://github.com/giraycoskun/Heybe/blob/dev/CHANGELOG.md)
 
 ## Troubleshooting
 
@@ -405,7 +411,7 @@ uv run mkdocs build --strict            # verify build
 - **Scheduler sync fails**: systemd user timers need a working `systemctl --user`
   session; launchd agents require a logged-in macOS GUI session. Use
   `heybe jobs validate` and `heybe jobs sync --dry-run` first. See
-  [docs/scheduling.md](docs/scheduling.md).
+  [docs/scheduling.md](https://github.com/giraycoskun/Heybe/blob/dev/docs/scheduling.md).
 
 ## License
 

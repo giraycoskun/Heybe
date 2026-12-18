@@ -89,6 +89,25 @@ strongly typed modules and a predictable CLI experience.
 - Add a test file under `tests/` and update `README.md`, `CHANGELOG.md`, and
   relevant docs/examples.
 
+## Publishing
+
+Releases are published to PyPI by `.github/workflows/publish.yml` using PyPI
+Trusted Publishing; no API token is stored in GitHub.
+
+One-time PyPI setup: add a pending trusted publisher for project `heybe` with
+owner `giraycoskun`, repository `Heybe`, workflow `publish.yml`, and environment
+`pypi`.
+
+To publish a release:
+
+1. Update `version` in `pyproject.toml` and `CHANGELOG.md`.
+2. Run the full check suite and `uv build --no-sources`.
+3. Commit and push the release changes on `dev`.
+4. Create and push the matching tag, for example `git tag v0.1.0` and
+   `git push origin v0.1.0`.
+5. The `Publish` workflow verifies the tag, tests, builds both distributions,
+   smoke-tests the wheel and sdist, and uploads to PyPI.
+
 ## Reporting security issues
 
 Do not open a public issue containing a real webhook URL, token, or personal

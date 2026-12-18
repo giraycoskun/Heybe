@@ -58,6 +58,24 @@ changes.
 - Scheduler backends must stay idempotent and manage only Heybe-owned files.
 - Use Conventional Commit messages and focused changes.
 
+## Publishing
+
+Releases are uploaded to PyPI by `.github/workflows/publish.yml` through PyPI
+Trusted Publishing. Configure a pending trusted publisher once on PyPI for
+project `heybe`: owner `giraycoskun`, repository `Heybe`, workflow
+`publish.yml`, environment `pypi`.
+
+For each release, update the version in `pyproject.toml` and `CHANGELOG.md`,
+run the checks, commit and push to `dev`, then push the matching tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The workflow verifies the tag, runs tests, builds the wheel and sdist,
+smoke-tests both distributions, and publishes to PyPI.
+
 ## Tests
 
 - Use pytest and the fixtures in `tests/conftest.py`, which isolate XDG paths

@@ -17,6 +17,17 @@ All notable changes to Heybe are documented in this file.
   `--cookie-file` command overrides. spotDL sync passes `--audio youtube-music`
   and `--cookie-file` when configured, with cookie paths redacted in output and
   dry-run commands.
+- `Publish` GitHub Actions workflow that verifies release tags, tests, builds,
+  smoke-tests the wheel and sdist, and publishes to PyPI with Trusted
+  Publishing.
+
+### Changed
+
+- PyPI package metadata now includes project URLs, keywords, classifiers,
+  an SPDX license expression, the `py.typed` marker, and absolute GitHub links
+  in the README description.
+- Installation docs now show `uv tool install heybe`, `pipx install heybe`, and
+  `pip` in addition to installing from a local checkout.
 
 ## [0.1.0] - 2026-12-18
 

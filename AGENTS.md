@@ -77,3 +77,9 @@ Docs are built with MkDocs Material (`mkdocs.yml`, `docs/`). Update
 `README.md`, `CHANGELOG.md`, relevant `docs/*.md`, and `examples/*.toml` when
 behavior changes; keep pages short and verify with `uv run mkdocs build --strict`.
 `docs/adding-a-command.md` is the reference for adding modules and adapters.
+
+## Publishing
+
+PyPI releases use `.github/workflows/publish.yml` with Trusted Publishing. The
+pushed tag (`vX.Y.Z`) must match `project.version` in `pyproject.toml`. Do not
+push release tags or publish packages without explicit approval.
