@@ -79,6 +79,10 @@ def test_missing_config_returns_defaults(tmp_path):
     assert config.music.library == "~/Music"
     assert config.music.cookie_file is None
     assert config.music.concurrency == 2
+    assert config.notify.discord_timeout == 10.0
+    assert config.notify.ntfy_server == "https://ntfy.sh"
+    assert config.notify.ntfy_topic is None
+    assert config.notify.ntfy_timeout == 10.0
 
 
 def test_toml_and_env_overrides(tmp_path):
@@ -87,7 +91,9 @@ def test_toml_and_env_overrides(tmp_path):
         "[media]\nconcurrency = 3\n"
         "[files]\nconcurrency = 3\n"
         "[music]\nlibrary = '/from/toml/library'\ncookie_file = '/from/toml/cookies.txt'\nconcurrency = 3\n"
-        "[notify]\ndiscord_timeout = 5.0\n[tools]\nffmpeg = '/from/toml'\n",
+        "[notify]\ndiscord_timeout = 5.0\nntfy_server = 'https://ntfy.example.com'\n"
+        "ntfy_topic = 'toml-topic'\nntfy_timeout = 4.0\n"
+        "[tools]\nffmpeg = '/from/toml'\n",
         encoding="utf-8",
     )
     config = load_config(path, env={})
@@ -97,6 +103,9 @@ def test_toml_and_env_overrides(tmp_path):
     assert config.music.cookie_file == "/from/toml/cookies.txt"
     assert config.music.concurrency == 3
     assert config.notify.discord_timeout == 5.0
+    assert config.notify.ntfy_server == "https://ntfy.example.com"
+    assert config.notify.ntfy_topic == "toml-topic"
+    assert config.notify.ntfy_timeout == 4.0
     assert config.tools.ffmpeg == "/from/toml"
 
     config = load_config(
@@ -108,6 +117,9 @@ def test_toml_and_env_overrides(tmp_path):
             "HEYBE_MUSIC_COOKIE_FILE": "/from/env/cookies.txt",
             "HEYBE_MUSIC_CONCURRENCY": "4",
             "HEYBE_NOTIFY_DISCORD_TIMEOUT": "2.5",
+            "HEYBE_NOTIFY_NTFY_SERVER": "https://ntfy.env.example",
+            "HEYBE_NOTIFY_NTFY_TOPIC": "env-topic",
+            "HEYBE_NOTIFY_NTFY_TIMEOUT": "3.5",
             "HEYBE_TOOLS_FFMPEG": "/from/env",
             "HEYBE_JOBS_HISTORY_MAX_ENTRIES": "7",
         },
@@ -118,6 +130,9 @@ def test_toml_and_env_overrides(tmp_path):
     assert config.music.cookie_file == "/from/env/cookies.txt"
     assert config.music.concurrency == 4
     assert config.notify.discord_timeout == 2.5
+    assert config.notify.ntfy_server == "https://ntfy.env.example"
+    assert config.notify.ntfy_topic == "env-topic"
+    assert config.notify.ntfy_timeout == 3.5
     assert config.tools.ffmpeg == "/from/env"
     assert config.jobs.history_max_entries == 7
 
@@ -148,6 +163,25 @@ def test_invalid_config_reports_errors(tmp_path):
     with pytest.raises(ConfigurationError) as exc_info:
         load_config(path, env={"HEYBE_MUSIC_CONCURRENCY": "abc"})
     assert "HEYBE_MUSIC_CONCURRENCY" in exc_info.value.message
+
+    path.write_text("[notify]\nntfy_server = 'ftp://ntfy.example.com'\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={})
+    assert "notify.ntfy_server" in exc_info.value.message
+
+    path.write_text("[notify]\nntfy_topic = 'bad topic'\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={})
+    assert "notify.ntfy_topic" in exc_info.value.message
+
+    path.write_text("[notify]\nntfy_timeout = 0\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={})
+    assert "notify.ntfy_timeout" in exc_info.value.message
+
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={"HEYBE_NOTIFY_NTFY_TIMEOUT": "abc"})
+    assert "HEYBE_NOTIFY_NTFY_TIMEOUT" in exc_info.value.message
 
     bad_toml = tmp_path / "bad.toml"
     bad_toml.write_text("[media\n", encoding="utf-8")
@@ -184,6 +218,8 @@ def test_config_to_toml_roundtrip():
     assert parsed["files"]["concurrency"] == 2
     assert parsed["music"]["library"] == "~/Music"
     assert parsed["music"]["concurrency"] == 2
+    assert parsed["notify"]["ntfy_server"] == "https://ntfy.sh"
+    assert parsed["notify"]["ntfy_timeout"] == 10.0
     assert parsed["jobs"]["log_max_bytes"] == 1_048_576
     assert config_to_dict(config)["notify"]["discord_timeout"] == 10.0
 
@@ -191,13 +227,17 @@ def test_config_to_toml_roundtrip():
 def test_config_show_redacts_music_cookie_file(invoke, tmp_path):
     config = tmp_path / "config.toml"
     config.write_text(
-        "[music]\nlibrary = '/music'\ncookie_file = '/private/cookies.txt'\n",
+        "[music]\nlibrary = '/music'\ncookie_file = '/private/cookies.txt'\n"
+        "[notify]\nntfy_topic = 'private-topic'\n",
         encoding="utf-8",
     )
     result = invoke(["config", "show", "--json", "--config", str(config)])
     assert result.exit_code == 0
     assert "/private/cookies.txt" not in result.stdout
-    assert parse_json(result)["music"]["cookie_file"] == "***"
+    assert "private-topic" not in result.stdout
+    payload = parse_json(result)
+    assert payload["music"]["cookie_file"] == "***"
+    assert payload["notify"]["ntfy_topic"] == "***"
 
 
 def test_init_text_file_refuses_overwrite(tmp_path):
@@ -234,6 +274,7 @@ def test_config_commands_lifecycle(invoke, xdg_env, tmp_path, app_paths):
     assert payload["media"]["concurrency"] == 2
     assert payload["files"]["concurrency"] == 2
     assert payload["music"]["concurrency"] == 2
+    assert payload["notify"]["ntfy_server"] == "https://ntfy.sh"
 
     show_toml = invoke(["config", "show"])
     assert show_toml.exit_code == 0

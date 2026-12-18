@@ -5,7 +5,12 @@ from typing import Annotated, Any
 
 import typer
 
-from heybe.core.typer_utils import execute_action, new_group, runtime_from_context
+from heybe.core.typer_utils import (
+    execute_action,
+    new_group,
+    runtime_from_context,
+    task_notification,
+)
 from heybe.integrations.ffmpeg import FFmpegAdapter, FFprobeAdapter
 from heybe.modules.media.service import (
     MediaOutcome,
@@ -196,38 +201,45 @@ def _create_app() -> typer.Typer:
                 help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Convert local media files with FFmpeg."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="media convert"):
 
-        def action() -> tuple[int, list[MediaOutcome]]:
-            resolved = concurrency if concurrency is not None else runtime.config.media.concurrency
-            adapter = FFmpegAdapter(
-                runner=runtime.processes,
-                path_override=runtime.config.tools.ffmpeg,
-            )
-            with runtime.output.progress("Converting media", total=len(inputs)) as progress:
-                outcomes = convert_media(
-                    inputs,
-                    output_format=output_format,
-                    output=output,
-                    overwrite=overwrite,
-                    dry_run=runtime.dry_run,
-                    concurrency=resolved,
-                    ffmpeg=adapter,
-                    runner=runtime.processes,
-                    on_complete=lambda _outcome: progress.advance(),
+            def action() -> tuple[int, list[MediaOutcome]]:
+                resolved = (
+                    concurrency if concurrency is not None else runtime.config.media.concurrency
                 )
-            return resolved, outcomes
+                adapter = FFmpegAdapter(
+                    runner=runtime.processes,
+                    path_override=runtime.config.tools.ffmpeg,
+                )
+                with runtime.output.progress("Converting media", total=len(inputs)) as progress:
+                    outcomes = convert_media(
+                        inputs,
+                        output_format=output_format,
+                        output=output,
+                        overwrite=overwrite,
+                        dry_run=runtime.dry_run,
+                        concurrency=resolved,
+                        ffmpeg=adapter,
+                        runner=runtime.processes,
+                        on_complete=lambda _outcome: progress.advance(),
+                    )
+                return resolved, outcomes
 
-        resolved, outcomes = execute_action(runtime, action)
-        _emit_outcomes(
-            runtime,
-            operation="convert",
-            concurrency=resolved,
-            outcomes=outcomes,
-        )
+            resolved, outcomes = execute_action(runtime, action)
+            _emit_outcomes(
+                runtime,
+                operation="convert",
+                concurrency=resolved,
+                outcomes=outcomes,
+            )
 
     @app.command("compress")
     def media_compress(
@@ -255,38 +267,45 @@ def _create_app() -> typer.Typer:
                 help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Compress video files using a quality preset."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="media compress"):
 
-        def action() -> tuple[int, list[MediaOutcome]]:
-            resolved = concurrency if concurrency is not None else runtime.config.media.concurrency
-            adapter = FFmpegAdapter(
-                runner=runtime.processes,
-                path_override=runtime.config.tools.ffmpeg,
-            )
-            with runtime.output.progress("Compressing media", total=len(inputs)) as progress:
-                outcomes = compress_media(
-                    inputs,
-                    preset_name=preset,
-                    output=output,
-                    overwrite=overwrite,
-                    dry_run=runtime.dry_run,
-                    concurrency=resolved,
-                    ffmpeg=adapter,
-                    runner=runtime.processes,
-                    on_complete=lambda _outcome: progress.advance(),
+            def action() -> tuple[int, list[MediaOutcome]]:
+                resolved = (
+                    concurrency if concurrency is not None else runtime.config.media.concurrency
                 )
-            return resolved, outcomes
+                adapter = FFmpegAdapter(
+                    runner=runtime.processes,
+                    path_override=runtime.config.tools.ffmpeg,
+                )
+                with runtime.output.progress("Compressing media", total=len(inputs)) as progress:
+                    outcomes = compress_media(
+                        inputs,
+                        preset_name=preset,
+                        output=output,
+                        overwrite=overwrite,
+                        dry_run=runtime.dry_run,
+                        concurrency=resolved,
+                        ffmpeg=adapter,
+                        runner=runtime.processes,
+                        on_complete=lambda _outcome: progress.advance(),
+                    )
+                return resolved, outcomes
 
-        resolved, outcomes = execute_action(runtime, action)
-        _emit_outcomes(
-            runtime,
-            operation="compress",
-            concurrency=resolved,
-            outcomes=outcomes,
-        )
+            resolved, outcomes = execute_action(runtime, action)
+            _emit_outcomes(
+                runtime,
+                operation="compress",
+                concurrency=resolved,
+                outcomes=outcomes,
+            )
 
     @app.command("thumbnail")
     def media_thumbnail(
@@ -314,38 +333,45 @@ def _create_app() -> typer.Typer:
                 help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Extract a single-frame JPEG thumbnail from video files."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="media thumbnail"):
 
-        def action() -> tuple[int, list[MediaOutcome]]:
-            resolved = concurrency if concurrency is not None else runtime.config.media.concurrency
-            adapter = FFmpegAdapter(
-                runner=runtime.processes,
-                path_override=runtime.config.tools.ffmpeg,
-            )
-            with runtime.output.progress("Creating thumbnails", total=len(inputs)) as progress:
-                outcomes = thumbnail_media(
-                    inputs,
-                    at=at,
-                    output=output,
-                    overwrite=overwrite,
-                    dry_run=runtime.dry_run,
-                    concurrency=resolved,
-                    ffmpeg=adapter,
-                    runner=runtime.processes,
-                    on_complete=lambda _outcome: progress.advance(),
+            def action() -> tuple[int, list[MediaOutcome]]:
+                resolved = (
+                    concurrency if concurrency is not None else runtime.config.media.concurrency
                 )
-            return resolved, outcomes
+                adapter = FFmpegAdapter(
+                    runner=runtime.processes,
+                    path_override=runtime.config.tools.ffmpeg,
+                )
+                with runtime.output.progress("Creating thumbnails", total=len(inputs)) as progress:
+                    outcomes = thumbnail_media(
+                        inputs,
+                        at=at,
+                        output=output,
+                        overwrite=overwrite,
+                        dry_run=runtime.dry_run,
+                        concurrency=resolved,
+                        ffmpeg=adapter,
+                        runner=runtime.processes,
+                        on_complete=lambda _outcome: progress.advance(),
+                    )
+                return resolved, outcomes
 
-        resolved, outcomes = execute_action(runtime, action)
-        _emit_outcomes(
-            runtime,
-            operation="thumbnail",
-            concurrency=resolved,
-            outcomes=outcomes,
-        )
+            resolved, outcomes = execute_action(runtime, action)
+            _emit_outcomes(
+                runtime,
+                operation="thumbnail",
+                concurrency=resolved,
+                outcomes=outcomes,
+            )
 
     subtitles_app = new_group("subtitles", "List and extract subtitle streams from media files.")
 
@@ -401,39 +427,46 @@ def _create_app() -> typer.Typer:
                 help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Extract a subtitle stream to SRT, VTT, or ASS."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="media subtitles extract"):
 
-        def action() -> tuple[int, list[MediaOutcome]]:
-            resolved = concurrency if concurrency is not None else runtime.config.media.concurrency
-            adapter = FFmpegAdapter(
-                runner=runtime.processes,
-                path_override=runtime.config.tools.ffmpeg,
-            )
-            with runtime.output.progress("Extracting subtitles", total=len(inputs)) as progress:
-                outcomes = extract_subtitles(
-                    inputs,
-                    stream_index=stream,
-                    output_format=output_format,
-                    output=output,
-                    overwrite=overwrite,
-                    dry_run=runtime.dry_run,
-                    concurrency=resolved,
-                    ffmpeg=adapter,
-                    runner=runtime.processes,
-                    on_complete=lambda _outcome: progress.advance(),
+            def action() -> tuple[int, list[MediaOutcome]]:
+                resolved = (
+                    concurrency if concurrency is not None else runtime.config.media.concurrency
                 )
-            return resolved, outcomes
+                adapter = FFmpegAdapter(
+                    runner=runtime.processes,
+                    path_override=runtime.config.tools.ffmpeg,
+                )
+                with runtime.output.progress("Extracting subtitles", total=len(inputs)) as progress:
+                    outcomes = extract_subtitles(
+                        inputs,
+                        stream_index=stream,
+                        output_format=output_format,
+                        output=output,
+                        overwrite=overwrite,
+                        dry_run=runtime.dry_run,
+                        concurrency=resolved,
+                        ffmpeg=adapter,
+                        runner=runtime.processes,
+                        on_complete=lambda _outcome: progress.advance(),
+                    )
+                return resolved, outcomes
 
-        resolved, outcomes = execute_action(runtime, action)
-        _emit_outcomes(
-            runtime,
-            operation="subtitles extract",
-            concurrency=resolved,
-            outcomes=outcomes,
-        )
+            resolved, outcomes = execute_action(runtime, action)
+            _emit_outcomes(
+                runtime,
+                operation="subtitles extract",
+                concurrency=resolved,
+                outcomes=outcomes,
+            )
 
     app.add_typer(subtitles_app, name="subtitles")
     return app

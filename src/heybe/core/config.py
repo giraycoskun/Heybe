@@ -57,6 +57,36 @@ class MusicSettings(BaseModel):
 class NotifySettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     discord_timeout: float = Field(default=10.0, gt=0, le=300)
+    ntfy_server: str = "https://ntfy.sh"
+    ntfy_topic: str | None = None
+    ntfy_timeout: float = Field(default=10.0, gt=0, le=300)
+
+    @field_validator("ntfy_server")
+    @classmethod
+    def _validate_ntfy_server(cls, value: str) -> str:
+        from heybe.core.errors import ConfigurationError
+        from heybe.integrations.ntfy import validate_ntfy_server
+
+        try:
+            return validate_ntfy_server(value)
+        except ConfigurationError as exc:
+            raise ValueError(exc.message) from exc
+
+    @field_validator("ntfy_topic")
+    @classmethod
+    def _validate_ntfy_topic(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        from heybe.core.errors import ConfigurationError
+        from heybe.integrations.ntfy import validate_ntfy_topic
+
+        try:
+            return validate_ntfy_topic(cleaned)
+        except ConfigurationError as exc:
+            raise ValueError(exc.message) from exc
 
 
 class JobsSettings(BaseModel):
@@ -109,6 +139,9 @@ _ENV_OVERRIDES: dict[str, tuple[tuple[str, ...], str]] = {
     "HEYBE_MUSIC_COOKIE_FILE": (("music", "cookie_file"), "str"),
     "HEYBE_MUSIC_CONCURRENCY": (("music", "concurrency"), "int"),
     "HEYBE_NOTIFY_DISCORD_TIMEOUT": (("notify", "discord_timeout"), "float"),
+    "HEYBE_NOTIFY_NTFY_SERVER": (("notify", "ntfy_server"), "str"),
+    "HEYBE_NOTIFY_NTFY_TOPIC": (("notify", "ntfy_topic"), "str"),
+    "HEYBE_NOTIFY_NTFY_TIMEOUT": (("notify", "ntfy_timeout"), "float"),
     "HEYBE_JOBS_DEFAULT_TIMEOUT": (("jobs", "default_timeout"), "int"),
     "HEYBE_JOBS_HISTORY_RETENTION_DAYS": (("jobs", "history_retention_days"), "int"),
     "HEYBE_JOBS_HISTORY_MAX_ENTRIES": (("jobs", "history_max_entries"), "int"),
@@ -142,6 +175,12 @@ concurrency = 2
 [notify]
 # HTTP timeout in seconds for Discord webhook requests.
 discord_timeout = 10.0
+# Base URL for ntfy push notifications and task-completion notifications.
+ntfy_server = "https://ntfy.sh"
+# Optional ntfy topic; required for `notify ntfy` and `--notify`.
+# ntfy_topic = "heybe-alerts"
+# HTTP timeout in seconds for ntfy requests.
+ntfy_timeout = 10.0
 
 [jobs]
 # Default timeout in seconds for a job when jobs.toml omits `timeout`.

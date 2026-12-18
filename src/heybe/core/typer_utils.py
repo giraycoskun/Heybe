@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import functools
 import inspect
+import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from typing import Annotated, Any, cast
 
 import typer
@@ -188,6 +190,53 @@ def runtime_from_context(ctx: typer.Context) -> Runtime:
     if runtime is None:
         raise RuntimeError("Heybe runtime context was not initialized.")
     return runtime
+
+
+@contextmanager
+def task_notification(runtime: Runtime, *, enabled: bool, task: str) -> Generator[None]:
+    """Send an ntfy completion notification after a long-running command."""
+
+    if not enabled or runtime.dry_run:
+        yield
+        return
+
+    from heybe.modules.notify.service import (
+        prepare_task_notification,
+        send_task_completion_notification,
+    )
+
+    try:
+        prepared = prepare_task_notification(runtime.config.notify)
+    except HeybeError as exc:
+        runtime.output.error(exc.message, hint=exc.hint)
+        raise typer.Exit(int(exc.exit_code)) from None
+
+    started = time.monotonic()
+    exit_code = 0
+    try:
+        yield
+    except typer.Exit as exc:
+        exit_code = exc.exit_code if isinstance(exc.exit_code, int) else 1
+        raise
+    except KeyboardInterrupt:
+        exit_code = 130
+        raise
+    except BaseException:
+        exit_code = 1
+        raise
+    finally:
+        duration = max(0.0, time.monotonic() - started)
+        try:
+            send_task_completion_notification(
+                prepared,
+                task=task,
+                exit_code=exit_code,
+                duration_seconds=duration,
+            )
+        except HeybeError as exc:
+            runtime.output.warning(f"Completion notification failed: {exc.message}")
+        except Exception as exc:
+            runtime.output.warning(f"Completion notification failed: {redact_text(str(exc))}")
 
 
 def execute_action[T](runtime: Runtime, action: Callable[[], T]) -> T:

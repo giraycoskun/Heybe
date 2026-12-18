@@ -162,11 +162,14 @@ class JQAdapter(BinaryToolAdapter):
 
 Implement `NotificationProvider` from `integrations/notifications.py`: expose
 `name` and `send(message) -> DeliveryResult`. Accept an injectable client
-factory for tests, read credentials from environment variables, apply timeouts,
-map HTTP errors clearly, and never include webhook URLs or tokens in errors.
-Register it in `build_provider` in `modules/notify/service.py` and add a
-provider command under `modules/notify/cli.py`. Tests must mock transports and
-must never send real notifications.
+factory for tests, read configuration from environment/settings, apply
+timeouts, map HTTP errors clearly, and never include webhook URLs, topics, or
+tokens in errors.
+Register it in `build_provider` in `modules/notify/service.py`, include it in
+provider status, and add a provider command under `modules/notify/cli.py`.
+Long-running commands can wrap their action in `task_notification` from
+`core/typer_utils.py` to send an optional completion alert. Tests must mock
+transports and must never send real notifications.
 
 ## Checklist
 

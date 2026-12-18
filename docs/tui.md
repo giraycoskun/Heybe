@@ -99,6 +99,10 @@ space-separated tokens. The preview updates as you type and uses `shlex.join`,
 showing the exact command line that will run. Unbalanced quotes or extra values
 show an error in the preview instead of running the command.
 
+Long-running commands such as `scripts run`, `music sync-all`, and
+`files checksum` show `--notify` as a checkbox for sending an ntfy completion
+alert; see [Notifications](notify.md).
+
 [![Repeatable option values and flag checkboxes](assets/tui/flag-checkboxes.png)](assets/tui/flag-checkboxes.png){ .tui-shot }
 
 *`scripts add` with repeatable `--env` values and a checked `--force` flag.*

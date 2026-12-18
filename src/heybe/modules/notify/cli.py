@@ -10,6 +10,7 @@ from heybe.modules.notify.service import (
     provider_status,
     send_notification,
     validate_discord_dry_run,
+    validate_ntfy_dry_run,
 )
 
 
@@ -37,7 +38,13 @@ def _create_app() -> typer.Typer:
         """List notification providers and whether credentials are configured."""
 
         runtime = runtime_from_context(ctx)
-        providers = execute_action(runtime, lambda: provider_status(runtime.env))
+        providers = execute_action(
+            runtime,
+            lambda: provider_status(
+                runtime.env,
+                ntfy_topic=runtime.config.notify.ntfy_topic,
+            ),
+        )
         if runtime.json_output:
             runtime.output.emit_json({"providers": providers})
         else:
@@ -82,6 +89,58 @@ def _create_app() -> typer.Typer:
             runtime.output.emit_json(payload)
         else:
             runtime.output.success("Discord notification sent.")
+
+    @app.command("ntfy")
+    def notify_ntfy(
+        ctx: typer.Context,
+        message: Annotated[str, typer.Argument(help="Message to send through ntfy.")],
+        title: Annotated[
+            str | None,
+            typer.Option("--title", "-t", help="Optional notification title."),
+        ] = None,
+    ) -> None:
+        """Send a message through an ntfy server and topic."""
+
+        runtime = runtime_from_context(ctx)
+        if runtime.dry_run:
+            execute_action(runtime, lambda: validate_ntfy_dry_run(message, title))
+            payload: dict[str, Any] = {
+                "provider": "ntfy",
+                "dry_run": True,
+                "delivered": False,
+                "message": message,
+            }
+            if title is not None:
+                payload["title"] = title
+            if runtime.json_output:
+                runtime.output.emit_json(payload)
+            else:
+                runtime.output.line(f"[dry-run] Would send ntfy notification: {message}")
+            return
+
+        def action() -> dict[str, Any]:
+            settings = runtime.config.notify
+            provider = build_provider(
+                "ntfy",
+                runtime.env,
+                timeout=settings.ntfy_timeout,
+                ntfy_server=settings.ntfy_server,
+                ntfy_topic=settings.ntfy_topic,
+                ntfy_title=title,
+            )
+            result = send_notification(provider, message)
+            return {
+                "provider": result.provider,
+                "delivered": result.success,
+                "status_code": result.status_code,
+                "dry_run": False,
+            }
+
+        payload = execute_action(runtime, action)
+        if runtime.json_output:
+            runtime.output.emit_json(payload)
+        else:
+            runtime.output.success("ntfy notification sent.")
 
     return app
 

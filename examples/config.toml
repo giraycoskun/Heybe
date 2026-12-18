@@ -21,6 +21,12 @@ concurrency = 2
 [notify]
 # HTTP timeout in seconds for Discord webhook requests.
 discord_timeout = 10.0
+# Base URL for ntfy push notifications and task-completion notifications.
+ntfy_server = "https://ntfy.sh"
+# Optional ntfy topic; required for `notify ntfy` and `--notify`.
+# ntfy_topic = "heybe-alerts"
+# HTTP timeout in seconds for ntfy requests.
+ntfy_timeout = 10.0
 
 [jobs]
 # Default timeout in seconds when jobs.toml omits `timeout`.

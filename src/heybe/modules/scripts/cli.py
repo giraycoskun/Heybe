@@ -5,7 +5,12 @@ from typing import Annotated, Any
 
 import typer
 
-from heybe.core.typer_utils import execute_action, new_group, runtime_from_context
+from heybe.core.typer_utils import (
+    execute_action,
+    new_group,
+    runtime_from_context,
+    task_notification,
+)
 from heybe.modules.scripts.service import (
     add_script,
     list_scripts,
@@ -205,61 +210,68 @@ def _create_app() -> typer.Typer:
                 help="Timeout in seconds. Overrides the script timeout.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Run a registered script with optional additional arguments."""
 
         runtime = runtime_from_context(ctx)
-        forwarded = list(extra_args or []) + list(getattr(ctx, "args", []) or [])
+        with task_notification(runtime, enabled=notify, task="scripts run"):
+            forwarded = list(extra_args or []) + list(getattr(ctx, "args", []) or [])
 
-        def action() -> Any:
-            stream = not runtime.json_output and not runtime.dry_run
+            def action() -> Any:
+                stream = not runtime.json_output and not runtime.dry_run
 
-            def _on_output(stream_name: str, line: str) -> None:
-                if stream_name == "stderr":
-                    runtime.output.raw_stderr(line)
-                else:
-                    runtime.output.raw_stdout(line)
+                def _on_output(stream_name: str, line: str) -> None:
+                    if stream_name == "stderr":
+                        runtime.output.raw_stderr(line)
+                    else:
+                        runtime.output.raw_stdout(line)
 
-            with runtime.output.progress(f"Running script '{name}'", total=None, transient=True):
-                return run_script(
-                    runtime.paths.scripts_file,
-                    name,
-                    forwarded,
-                    runner=runtime.processes,
-                    env=runtime.env,
-                    default_timeout=runtime.config.scripts.default_timeout,
-                    timeout_override=timeout,
-                    dry_run=runtime.dry_run,
-                    on_output=_on_output if stream else None,
+                with runtime.output.progress(
+                    f"Running script '{name}'", total=None, transient=True
+                ):
+                    return run_script(
+                        runtime.paths.scripts_file,
+                        name,
+                        forwarded,
+                        runner=runtime.processes,
+                        env=runtime.env,
+                        default_timeout=runtime.config.scripts.default_timeout,
+                        timeout_override=timeout,
+                        dry_run=runtime.dry_run,
+                        on_output=_on_output if stream else None,
+                    )
+
+            execution = execute_action(runtime, action)
+            exit_code = process_exit_code(execution.process)
+            if runtime.json_output:
+                payload = execution.to_dict()
+                payload["exit_code"] = exit_code
+                runtime.output.emit_json(payload)
+            elif execution.process.dry_run:
+                from heybe.core.redaction import format_command
+
+                runtime.output.line(
+                    f"[dry-run] Would run script '{name}': {format_command(execution.command)}"
                 )
+                if execution.cwd:
+                    runtime.output.debug(f"Working directory: {execution.cwd}")
+                if execution.env_keys:
+                    runtime.output.debug("Environment keys: " + ", ".join(execution.env_keys))
+                if execution.timeout:
+                    runtime.output.debug(f"Timeout: {execution.timeout}s")
 
-        execution = execute_action(runtime, action)
-        exit_code = process_exit_code(execution.process)
-        if runtime.json_output:
-            payload = execution.to_dict()
-            payload["exit_code"] = exit_code
-            runtime.output.emit_json(payload)
-        elif execution.process.dry_run:
-            from heybe.core.redaction import format_command
-
-            runtime.output.line(
-                f"[dry-run] Would run script '{name}': {format_command(execution.command)}"
-            )
-            if execution.cwd:
-                runtime.output.debug(f"Working directory: {execution.cwd}")
-            if execution.env_keys:
-                runtime.output.debug("Environment keys: " + ", ".join(execution.env_keys))
-            if execution.timeout:
-                runtime.output.debug(f"Timeout: {execution.timeout}s")
-
-        if exit_code != 0:
-            if execution.process.timed_out:
-                runtime.output.error(f"Script '{name}' timed out after {execution.timeout}s.")
-            elif execution.process.cancelled:
-                runtime.output.error(f"Script '{name}' was cancelled.")
-            else:
-                runtime.output.error(f"Script '{name}' exited with code {exit_code}.")
-            raise typer.Exit(exit_code)
+            if exit_code != 0:
+                if execution.process.timed_out:
+                    runtime.output.error(f"Script '{name}' timed out after {execution.timeout}s.")
+                elif execution.process.cancelled:
+                    runtime.output.error(f"Script '{name}' was cancelled.")
+                else:
+                    runtime.output.error(f"Script '{name}' exited with code {exit_code}.")
+                raise typer.Exit(exit_code)
 
     return app
 

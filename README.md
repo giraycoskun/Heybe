@@ -16,8 +16,8 @@ Heybe is a focused Python CLI for developers and homelab users. It brings
 developer utilities, local media and spotDL music workflows, system and file
 inspection, notifications, custom scripts, and native scheduled jobs under one
 consistent interface with JSON output and dry-run support. Long-running tasks
-show progress bars on stderr in interactive terminals, and independent batch
-work runs with bounded concurrency.
+show progress bars on stderr in interactive terminals, run independent batch
+work with bounded concurrency, and can send an ntfy alert when they finish.
 
 ## Status
 
@@ -64,7 +64,7 @@ heybe jobs validate
 | [Music library](https://giraycoskun.github.io/Heybe/music/) | spotDL playlist folders, cookies, and library sync |
 | [Filesystem](https://giraycoskun.github.io/Heybe/files/) | Largest files, duplicates, streaming checksums |
 | [System](https://giraycoskun.github.io/Heybe/system/) | Disk usage, memory, combined system report |
-| [Notifications](https://giraycoskun.github.io/Heybe/notify/) | Discord webhooks and provider status |
+| [Notifications](https://giraycoskun.github.io/Heybe/notify/) | Discord and ntfy delivery, task completion alerts, provider status |
 | [Custom scripts](https://giraycoskun.github.io/Heybe/scripts/) | Registration, environment references, execution |
 | [Scheduled jobs](https://giraycoskun.github.io/Heybe/jobs/) | `jobs.toml`, native timers, history, logs, locking |
 | [External tools](https://giraycoskun.github.io/Heybe/tools/) | FFmpeg, FFprobe, and spotDL discovery and versions |

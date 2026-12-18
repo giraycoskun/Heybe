@@ -38,7 +38,7 @@ Each module has its own page with commands, options, examples, and JSON output.
 | [Music library](music.md) | spotDL playlist folders, YouTube Music cookies, library sync |
 | [Filesystem](files.md) | Largest files, duplicate detection, streaming checksums |
 | [System](system.md) | Disk usage, memory, combined machine report |
-| [Notifications](notify.md) | Discord webhook delivery and provider status |
+| [Notifications](notify.md) | Discord and ntfy delivery, completion alerts, provider status |
 | [Custom scripts](scripts.md) | Script registration, environment references, execution |
 | [Scheduled jobs](jobs.md) | `jobs.toml`, native timers, history, logs, locking |
 | [External tools](tools.md) | FFmpeg, FFprobe, and spotDL discovery and versions |

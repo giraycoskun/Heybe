@@ -7,7 +7,7 @@ output.
 ## `files largest`
 
 ```bash
-heybe files largest PATH [--limit N] [--json]
+heybe files largest PATH [--limit N] [--notify] [--json]
 ```
 
 Recursively scan `PATH` and list the largest regular files in descending size
@@ -21,7 +21,7 @@ JSON output includes `path`, `limit`, `files` (`path` and `size_bytes`),
 ## `files duplicates`
 
 ```bash
-heybe files duplicates PATH [--concurrency N] [--json]
+heybe files duplicates PATH [--concurrency N] [--notify] [--json]
 ```
 
 Find duplicate files beneath `PATH`. Candidates are grouped by file size first
@@ -38,7 +38,7 @@ reclaimable space.
 ## `files checksum`
 
 ```bash
-heybe files checksum FILE [--algorithm ALGO] [--json]
+heybe files checksum FILE [--algorithm ALGO] [--notify] [--json]
 ```
 
 Compute a checksum for one file using a streaming read (1 MiB chunks).
@@ -55,6 +55,8 @@ elapsed time while scanning and hashing; duplicate hashing switches to a
 completed/total candidate count once file sizes are grouped. `files checksum`
 shows byte progress and transfer speed for large files. Bars render on stderr
 and are hidden for `--json`, `--quiet`, `--no-color`, and non-TTY sessions.
+All three commands accept `--notify` (default `false`) to send an ntfy
+completion notification; see [Notifications](notify.md).
 
 ## Examples
 

@@ -11,7 +11,7 @@ external tools and are never installed automatically; check availability with
 | `--output`, `-o` | none (writes beside the input file) |
 | `--overwrite` | `false` |
 | `--concurrency`, `-j N` | `media.concurrency` from config (`2`) |
-| `--dry-run`, `--json` | `false` |
+| `--dry-run`, `--json`, `--notify` | `false` |
 | `compress --preset`, `-p` | `balanced` |
 | `thumbnail --at` | `00:00:01` |
 | `subtitles extract --format`, `-f` | `srt` |
@@ -48,7 +48,8 @@ Default output names are `<stem>.<format>`; converting to the same format uses
 is passed. Failed or cancelled conversions remove temporary output files.
 Batch operations show a progress bar with completed/total files and elapsed
 time on stderr; `--json`, `--quiet`, `--dry-run`, `--no-color`, and non-TTY
-stderr suppress it.
+stderr suppress it. All four processing commands accept `--notify` to send an
+ntfy completion notification; see [Notifications](notify.md).
 
 ## `media compress`
 

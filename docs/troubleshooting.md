@@ -12,6 +12,9 @@
 | `config edit` refuses to run | Set `$VISUAL` or `$EDITOR`; `--no-input` and `--json` block interactive editors (use `--dry-run` to preview). |
 | Discord webhook not configured | Export `HEYBE_DISCORD_WEBHOOK_URL` or `DISCORD_WEBHOOK_URL`. Use `--dry-run` to preview, `heybe notify providers` to check status. |
 | Discord HTTP 429 | Webhook is rate-limited; wait for the retry delay reported in the error. |
+| ntfy topic not configured | Set `notify.ntfy_topic` with `heybe config set notify.ntfy_topic TOPIC` or export `HEYBE_NOTIFY_NTFY_TOPIC`; check `heybe notify providers`. |
+| ntfy server rejected | Use an `http://` or `https://` base URL without credentials, query strings, or fragments in `notify.ntfy_server` / `HEYBE_NOTIFY_NTFY_SERVER`. |
+| `--notify` ended with a warning | The task completed but the ntfy request failed; the original task exit code is preserved. Check the server, topic, and network, or run `heybe notify ntfy "test"` to diagnose. |
 | Could not detect shell for completion | Set `HEYBE_SHELL=bash` or `HEYBE_SHELL=zsh` before running `--show-completion` or `--install-completion`. |
 | `Scheduling is not supported on platform` | Only Linux (systemd) and macOS (launchd) are supported; `HEYBE_SCHEDULER_BACKEND` is intended for testing. |
 | `systemctl` fails with user bus error | No user systemd manager in this environment (some containers/WSL). Run in a normal user session. |

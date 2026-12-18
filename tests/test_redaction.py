@@ -28,6 +28,8 @@ def test_is_sensitive_key():
         assert is_sensitive_key(key), key
     for key in ("author", "message", "path", "concurrency", "tokenless"):
         assert not is_sensitive_key(key), key
+    assert is_sensitive_key("notify.ntfy_topic")
+    assert is_sensitive_key("HEYBE_NOTIFY_NTFY_TOPIC")
 
 
 def test_redact_args_masks_sensitive_options_and_assignments():

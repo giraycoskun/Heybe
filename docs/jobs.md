@@ -15,7 +15,7 @@ heybe jobs list [--json]
 heybe jobs show NAME [--json]
 heybe jobs validate [--json]
 heybe jobs sync [--dry-run] [--json]
-heybe jobs run NAME [--dry-run] [--json]
+heybe jobs run NAME [--dry-run] [--notify] [--json]
 heybe jobs enable NAME [--dry-run] [--json]
 heybe jobs disable NAME [--dry-run] [--json]
 heybe jobs history [--limit N] [--job NAME] [--json]
@@ -33,12 +33,14 @@ heybe jobs logs NAME [--execution ID] [--json]
 - `run` executes a job immediately with the shared runner, timeout,
   interruption handling, logs, and history. Human runs stream child output and
   show a progress indicator on stderr; `--dry-run` previews the command.
+  `--notify` sends an ntfy completion notification; see [Notifications](notify.md).
 - `history` reads SQLite execution rows (default limit `20`, max `1000`).
   `--job` filters to one job name (unset by default); `--json` defaults to
   `false`.
 - `logs` prints the latest execution log, or the one selected with
   `--execution ID`.
-- `--dry-run` and `--json` on `sync`, `run`, `enable`, and `disable` default to
+- `--dry-run`, `--json`, and `--notify` on `run` default to `false`;
+  `--dry-run` and `--json` on `sync`, `enable`, and `disable` default to
   `false`.
 
 ## Defining jobs

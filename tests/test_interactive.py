@@ -362,10 +362,12 @@ def test_tui_searches_navigates_and_previews_arguments():
             stream_field = _field(tui, "stream")
             format_field = _field(tui, "output_format")
             overwrite_field = _field(tui, "overwrite")
+            notify_field = _field(tui, "notify")
             assert isinstance(inputs_field, Input)
             assert isinstance(stream_field, Input)
             assert isinstance(format_field, Input)
             assert isinstance(overwrite_field, Checkbox)
+            assert isinstance(notify_field, Checkbox)
             assert tui.focused is inputs_field
             assert "Required" in stream_field.placeholder
             assert "default: srt" in format_field.placeholder
