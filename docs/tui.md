@@ -24,8 +24,8 @@ to the launch command are preserved when the selected command runs.
 The screen starts with a **main menu of command groups** such as `dev`, `media`,
 `music`, `files`, `system`, `notify`, `scripts`, `jobs`, `tools`, and `config`.
 Selecting a group opens its command list. Selecting a command shows its
-summary, synopsis, parameters, and an arguments input with a live command
-preview.
+summary, synopsis, parameters, and a separate input field for each parameter
+with checkboxes for boolean flags and a live command preview.
 
 Parameter details show whether each parameter is required or optional and the
 default value for optional parameters, matching the CLI help. The Kilim logo is
@@ -38,13 +38,14 @@ to the available pane width and scrolls when longer than the pane.
 | --- | --- |
 | `Up` / `Down` | Move through groups or commands |
 | `Enter` on a group | Open the group's command list |
-| `Enter` on a command | Focus the arguments input |
+| `Enter` on a command | Focus its first input field, or run immediately when it has no parameters |
+| `Space` on a flag checkbox | Toggle the flag |
+| `Enter` in a value field | Run the selected command |
 | `Esc` | Clear search, return focus to the list, or go back to the group menu |
 | `Enter` in search | Return focus to the list |
-| `Enter` in arguments | Run the selected command |
 | `Ctrl+R` | Run the selected command from anywhere |
 | `/` or `Ctrl+F` | Focus the search box |
-| `Tab` | Move focus between the list, detail pane, arguments, and search |
+| `Tab` / `Shift+Tab` | Move focus between the list, detail pane, form fields, and search |
 | `PageUp` / `PageDown` | Scroll the focused command detail pane |
 | `Ctrl+C` | Copy selected text, or cancel and exit with status `130` when nothing is selected |
 | `Ctrl+Y` / `Cmd+C` | Copy selected text, or copy the current command line when nothing is selected |
@@ -62,22 +63,31 @@ space-separated terms must all match. Matches in group or command paths are
 ranked first; otherwise results keep their registered module order.
 
 When nothing matches, the detail pane reports that no entries were found and
-disables the arguments input. Clear the search or press `Esc` from the list to
+disables the arguments form. Clear the search or press `Esc` from the list to
 restore the current level.
 
 ## Arguments and execution
 
-Selecting a command fills the arguments placeholder with any required
-positionals and options. Type the remaining arguments using shell-style
-quoting, for example:
+Selecting a command builds a form with one labeled input for every positional
+argument and value option, and one checkbox for every boolean flag. Labels show
+required or optional status, metavar, default values, and when an input accepts
+multiple values. Optional fields left blank are omitted so CLI defaults apply.
 
-```text
-video.mov --stream 2
-"my video.mov" --stream 2
-```
+Use `Tab` and `Shift+Tab` to move between fields, type values, and press `Space`
+on a focused flag checkbox to include or remove that flag. Press `Enter` in a
+value field or `Ctrl+R` from anywhere to run the command. Commands without
+parameters run as soon as you press `Enter` in the command list.
 
-The preview updates as you type. Arguments are parsed with `shlex.split`; an
-unbalanced quote shows an error in the preview instead of running the command.
+Each field is parsed with shell-style quoting (`shlex.split`). Enter values
+without the option flag: put `video.mov` in the `INPUTS` field and `2` in the
+`STREAM` field. Quote values containing spaces, such as `"my video.mov"`.
+
+For repeatable options such as `--env`, enter each value separated by spaces in
+its field; the preview repeats the option flag for each value
+(`--env A=1 --env B=2`). Multi-value positional inputs accept the same
+space-separated tokens. The preview updates as you type and uses `shlex.join`,
+showing the exact command line that will run. Unbalanced quotes or extra values
+show an error in the preview instead of running the command.
 
 Running a command closes the TUI and dispatches the selected command and
 arguments through the normal CLI, so output modes, error handling, exit codes,
@@ -88,7 +98,8 @@ when invoked directly. Cancelling with `Ctrl+C` exits with status `130`.
 
 The `config set` and `config unset` commands are available from the command
 browser. Search for `config` at the main menu, open the Config group, then
-search for `set`. Focus the arguments input and enter a dotted key and value:
+search for `set`. Enter a dotted key in the `KEY` field and its value in the
+`VALUE` field, then press `Enter` or `Ctrl+R`:
 
 ```text
 music.library ~/Music

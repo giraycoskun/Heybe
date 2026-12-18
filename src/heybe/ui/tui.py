@@ -12,7 +12,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.geometry import Size
 from textual.selection import Selection
 from textual.widget import Widget
-from textual.widgets import Input, OptionList, Static
+from textual.widgets import Checkbox, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from heybe import __version__
@@ -37,8 +37,7 @@ class DetailCanvas(Widget):
         self.refresh(layout=True)
 
     def get_content_height(self, container: Size, viewport: Size, width: int) -> int:
-        required = canvas_content_height(self._overlay, width=max(1, width))
-        return max(required, container.height)
+        return canvas_content_height(self._overlay, width=max(1, width))
 
     def get_selection(self, selection: Selection) -> tuple[str, str] | None:
         width = self.size.width or 58
@@ -50,6 +49,95 @@ class DetailCanvas(Widget):
         width = self.size.width or 58
         height = self.size.height or 22
         return compose_logo_canvas(self._overlay, width=width, height=height)
+
+
+class ArgumentForm(Vertical):
+    """Per-parameter inputs and flag checkboxes for the selected command."""
+
+    def __init__(self) -> None:
+        super().__init__(id="args-form")
+        self._params: tuple[MenuParam, ...] = ()
+        self._message = "Select a command to configure arguments."
+        self._widgets: dict[str, Input | Checkbox] = {}
+
+    def set_params(self, params: tuple[MenuParam, ...], *, message: str | None = None) -> None:
+        self._params = tuple(params)
+        if message is not None:
+            self._message = message
+        self._widgets = {}
+        self.refresh(recompose=True)
+
+    def _label_text(self, param: MenuParam) -> Text:
+        text = Text()
+        if param.is_option:
+            flags = " / ".join(param.options) or param.primary_flag
+            text.append(flags, style="bold #9be7ff")
+            if not param.is_flag:
+                metavar = param.metavar or param.name.upper()
+                text.append("  " + metavar, style="#e4ebff")
+        else:
+            text.append(param.display_name, style="bold #9be7ff")
+        text.append("  ")
+        if param.required:
+            text.append("required", style="bold #ffb86b")
+        else:
+            default_text = param.default_text
+            status = "optional"
+            if default_text is not None:
+                status += f" · default: {default_text}"
+            text.append(status, style="#7c89a8")
+        if param.multiple or param.nargs == -1:
+            text.append(" · multiple values", style="#7c89a8")
+        return text
+
+    def _placeholder(self, param: MenuParam) -> str:
+        prefix = "Required" if param.required else f"Optional · default: {param.default_text}"
+        if param.help_text:
+            return f"{prefix} · {param.help_text}"
+        return prefix
+
+    def compose(self) -> ComposeResult:
+        self._widgets = {}
+        if not self._params:
+            yield Static(Text(self._message, style="#6e7ca3"), classes="form-empty")
+            return
+        for param in self._params:
+            yield Static(self._label_text(param), classes="field-label")
+            if param.is_flag:
+                label = param.help_text or f"Enable {param.primary_flag}"
+                widget: Input | Checkbox = Checkbox(
+                    label,
+                    value=bool(param.default),
+                    id=f"field-{param.name}",
+                    classes="field-flag",
+                    compact=True,
+                )
+            else:
+                widget = Input(
+                    placeholder=self._placeholder(param),
+                    id=f"field-{param.name}",
+                    classes="field-input",
+                )
+            self._widgets[param.name] = widget
+            yield widget
+
+    def values(self) -> dict[str, str | bool]:
+        values: dict[str, str | bool] = {}
+        for name, widget in self._widgets.items():
+            if isinstance(widget, Checkbox):
+                values[name] = bool(widget.value)
+            else:
+                values[name] = widget.value
+        return values
+
+    def focus_first_field(self) -> bool:
+        if not self._params:
+            return False
+        widget = self._widgets.get(self._params[0].name)
+        if widget is not None and widget.is_mounted:
+            widget.focus()
+            return True
+        return False
 
 
 class HeybeTUI(App[list[str] | None]):
@@ -152,7 +240,7 @@ class HeybeTUI(App[list[str] | None]):
         border: round #2c3a74;
     }
 
-    #detail-scroll {
+    #main-scroll {
         height: 1fr;
         width: 1fr;
         background: transparent;
@@ -177,8 +265,50 @@ class HeybeTUI(App[list[str] | None]):
         text-style: bold;
     }
 
-    #arg-input {
+    #args-form {
+        width: 1fr;
+        height: auto;
+        background: transparent;
+    }
+
+    .field-label {
+        width: 1fr;
+        height: auto;
+        margin-top: 1;
+    }
+
+    .field-input {
+        width: 1fr;
         margin-top: 0;
+    }
+
+    .field-flag {
+        width: 1fr;
+        height: 1;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: #e4ebff;
+    }
+
+    .field-flag:focus {
+        background: #152244;
+        border: none;
+    }
+
+    .field-flag > .toggle--button {
+        color: #6f7da6;
+        background: #16213e;
+    }
+
+    .field-flag.-on > .toggle--button {
+        color: #06101b;
+        background: #5fe3a6;
+    }
+
+    .form-empty {
+        width: 1fr;
+        height: auto;
     }
 
     #command-preview {
@@ -240,13 +370,10 @@ class HeybeTUI(App[list[str] | None]):
                 yield Input(placeholder="Search commands...", id="search")
                 yield OptionList(id="command-list")
             with Vertical(id="main-panel"):
-                with VerticalScroll(id="detail-scroll"):
+                with VerticalScroll(id="main-scroll"):
                     yield DetailCanvas()
-                yield Static(Text("ARGUMENTS", style="bold #9fb0ff"), id="args-label")
-                yield Input(
-                    placeholder="Type arguments, then press Enter...",
-                    id="arg-input",
-                )
+                    yield Static(Text("ARGUMENTS", style="bold #9fb0ff"), id="args-label")
+                    yield ArgumentForm()
                 yield Static(id="command-preview")
         with Horizontal(id="footer"):
             keys = Text()
@@ -319,18 +446,16 @@ class HeybeTUI(App[list[str] | None]):
         self.query_one("#sidebar-count", Static).update(Text(meta, style="#6e7ca3"))
         self.query_one("#search", Input).placeholder = placeholder
 
-    def _disable_args_input(self, placeholder: str) -> None:
-        args_input = self.query_one("#arg-input", Input)
-        args_input.value = ""
-        args_input.disabled = True
-        args_input.placeholder = placeholder
+    def _clear_args_form(self, message: str) -> None:
+        form = self.query_one("#args-form", ArgumentForm)
+        form.set_params((), message=message)
         self._selected = None
         self._update_preview()
 
     def _set_detail_message(self, message: str) -> None:
         detail = self.query_one("#command-detail", DetailCanvas)
         detail.set_content(Text(message, style="#b5c0df"))
-        self.query_one("#detail-scroll", VerticalScroll).scroll_home(animate=False)
+        self.query_one("#main-scroll", VerticalScroll).scroll_home(animate=False)
 
     def _update_group_detail(self, group: MenuGroup) -> None:
         detail = self.query_one("#command-detail", DetailCanvas)
@@ -349,7 +474,7 @@ class HeybeTUI(App[list[str] | None]):
             text.append("\n")
         text.append("\nPress Enter to open this group.", style="#8794b5")
         detail.set_content(text)
-        self.query_one("#detail-scroll", VerticalScroll).scroll_home(animate=False)
+        self.query_one("#main-scroll", VerticalScroll).scroll_home(animate=False)
 
     def _apply_group_filter(self, query: str) -> None:
         tokens = query.lower().split()
@@ -379,7 +504,7 @@ class HeybeTUI(App[list[str] | None]):
         self._set_sidebar("COMMAND GROUPS", meta, "Search command groups...")
         if not groups:
             option_list.add_option(Option("No matching groups", id="none", disabled=True))
-            self._disable_args_input("No group selected")
+            self._clear_args_form("No group selected")
             self._set_detail_message(
                 "No matching groups.\n\nTry a different search or press Esc to clear it."
             )
@@ -393,7 +518,7 @@ class HeybeTUI(App[list[str] | None]):
             options.append(Option(label, id=f"g{index}"))
         option_list.add_options(options)
         option_list.highlighted = 0
-        self._disable_args_input("Select a group to browse commands")
+        self._clear_args_form("Open a group and select a command to configure arguments.")
         self._update_group_detail(groups[0])
 
     def _enter_group(self, group: MenuGroup) -> None:
@@ -447,7 +572,7 @@ class HeybeTUI(App[list[str] | None]):
         )
         if not visible:
             option_list.add_option(Option("No matching commands", id="none", disabled=True))
-            self._disable_args_input("No command selected")
+            self._clear_args_form("No command selected")
             self._set_detail_message(
                 "No matching commands.\n\nTry a different search or press Esc to clear it."
             )
@@ -465,24 +590,16 @@ class HeybeTUI(App[list[str] | None]):
         changed = self._selected != command
         self._selected = command
         self._update_detail(command)
-        args_input = self.query_one("#arg-input", Input)
-        args_input.disabled = False
-        if changed and args_input.value:
-            args_input.value = ""
-        required = []
-        for param in command.params:
-            if not param.required:
-                continue
-            if param.is_option:
-                metavar = param.metavar or param.name.upper()
-                required.append(f"{param.primary_flag} {metavar}".strip())
+        if changed:
+            form = self.query_one("#args-form", ArgumentForm)
+            if command.params:
+                form.set_params(command.params)
             else:
-                required.append(param.display_name)
-        if required:
-            args_input.placeholder = "Required: " + " ".join(required) + "  (then optional flags)"
-        else:
-            args_input.placeholder = "Optional arguments, flags, or values"
-        self._update_preview()
+                form.set_params(
+                    (),
+                    message="No parameters required. Press Ctrl+R to run.",
+                )
+        self.call_after_refresh(self._update_preview)
 
     def _format_param(self, param: MenuParam) -> Text:
         text = Text()
@@ -510,7 +627,7 @@ class HeybeTUI(App[list[str] | None]):
 
     def _update_detail(self, command: MenuCommand) -> None:
         detail = self.query_one("#command-detail", DetailCanvas)
-        scroll = self.query_one("#detail-scroll", VerticalScroll)
+        scroll = self.query_one("#main-scroll", VerticalScroll)
 
         text = Text()
         text.append(f"{command.group} / {' '.join(command.path)}", style="bold #ffffff")
@@ -536,26 +653,75 @@ class HeybeTUI(App[list[str] | None]):
             text.append_text(self._format_param(param))
         text.append("\n")
         text.append(
-            "Press Enter on a command to focus arguments; press Enter again to run. "
-            "Esc returns to groups.",
+            "Press Enter on a command to focus fields; Tab moves between fields, "
+            "Space toggles flags, Enter runs from a value field, and Ctrl+R runs "
+            "from anywhere. Esc returns to groups.",
             style="#8794b5",
         )
         detail.set_content(text)
         scroll.scroll_home(animate=False)
 
+    def _collect_form_args(self, *, require_all: bool) -> tuple[list[str], str | None]:
+        if self._selected is None:
+            return [], None
+        form = self.query_one("#args-form", ArgumentForm)
+        values = form.values()
+        argv: list[str] = []
+        for param in self._selected.params:
+            raw = values.get(param.name)
+            if param.is_flag:
+                if bool(raw):
+                    argv.append(param.primary_flag)
+                continue
+            text = str(raw or "").strip()
+            if not text:
+                if require_all and param.required:
+                    return [], f"Missing required parameter: {param.display_name}"
+                continue
+            try:
+                tokens = shlex.split(text)
+            except ValueError as exc:
+                return [], f"Invalid arguments for {param.display_name}: {exc}"
+            if not tokens:
+                if require_all and param.required:
+                    return [], f"Missing required parameter: {param.display_name}"
+                continue
+            if param.is_option:
+                if param.multiple:
+                    for token in tokens:
+                        argv.extend([param.primary_flag, token])
+                else:
+                    if len(tokens) != 1:
+                        return [], (
+                            f"Invalid arguments for {param.display_name}: expected one value; "
+                            "quote values containing spaces."
+                        )
+                    argv.extend([param.primary_flag, tokens[0]])
+            else:
+                if param.nargs != -1 and len(tokens) != 1:
+                    return [], (
+                        f"Invalid arguments for {param.display_name}: expected one value; "
+                        "quote values containing spaces."
+                    )
+                argv.extend(tokens)
+        return argv, None
+
     def _current_command_line(self) -> str | None:
         if self._selected is None:
             return None
-        command = " ".join((self._selected.group, *self._selected.path))
-        args = self.query_one("#arg-input", Input).value.strip()
-        return f"heybe {command} {args}".rstrip()
+        args, _error = self._collect_form_args(require_all=False)
+        return shlex.join(["heybe", self._selected.group, *self._selected.path, *args])
 
     def _update_preview(self) -> None:
         preview = self.query_one("#command-preview", Static)
-        command_line = self._current_command_line()
-        if command_line is None:
+        if self._selected is None:
             preview.update("")
             return
+        args, error = self._collect_form_args(require_all=False)
+        if error:
+            preview.update(Text(error, style="bold #ff8e8e"))
+            return
+        command_line = shlex.join(["heybe", self._selected.group, *self._selected.path, *args])
         preview.update(
             Text.assemble(("preview  ", "bold #6f7da6"), (f"$ {command_line}", "#aeb9d6"))
         )
@@ -599,7 +765,10 @@ class HeybeTUI(App[list[str] | None]):
         if command is None:
             return
         self._select_command(command)
-        self.query_one("#arg-input", Input).focus()
+        if command.params:
+            self.call_after_refresh(self.query_one("#args-form", ArgumentForm).focus_first_field)
+        else:
+            self.call_after_refresh(self.action_run_selected)
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "search":
@@ -607,13 +776,17 @@ class HeybeTUI(App[list[str] | None]):
                 self._apply_group_filter(event.value)
             else:
                 self._apply_command_filter(event.value)
-        elif event.input.id == "arg-input":
+        elif event.input.id and event.input.id.startswith("field-"):
+            self._update_preview()
+
+    def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
+        if event.checkbox.id and event.checkbox.id.startswith("field-"):
             self._update_preview()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         if event.input.id == "search":
             self.query_one("#command-list", OptionList).focus()
-        elif event.input.id == "arg-input":
+        elif event.input.id and event.input.id.startswith("field-"):
             self.action_run_selected()
 
     def action_focus_search(self) -> None:
@@ -623,10 +796,11 @@ class HeybeTUI(App[list[str] | None]):
 
     def action_go_back(self) -> None:
         search = self.query_one("#search", Input)
-        args_input = self.query_one("#arg-input", Input)
         command_list = self.query_one("#command-list", OptionList)
+        focused_id = self.focused.id if self.focused is not None else None
+        focused_in_form = focused_id is not None and focused_id.startswith("field-")
         if self._view == "commands":
-            if search.value and self.focused is not args_input:
+            if search.value and not focused_in_form:
                 search.value = ""
                 self._apply_command_filter("")
                 command_list.focus()
@@ -644,15 +818,11 @@ class HeybeTUI(App[list[str] | None]):
     def action_run_selected(self) -> None:
         if self._selected is None:
             return
-        raw_args = self.query_one("#arg-input", Input).value
-        try:
-            extra_args = shlex.split(raw_args)
-        except ValueError as exc:
-            self.query_one("#command-preview", Static).update(
-                Text(f"Invalid arguments: {exc}", style="bold #ff8e8e")
-            )
+        args, error = self._collect_form_args(require_all=True)
+        if error:
+            self.query_one("#command-preview", Static).update(Text(error, style="bold #ff8e8e"))
             return
-        self.exit(result=[*self._selected.full_path, *extra_args])
+        self.exit(result=[*self._selected.full_path, *args])
 
     def _copy_selection(self) -> bool:
         selected = self.screen.get_selected_text()
