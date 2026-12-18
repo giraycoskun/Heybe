@@ -54,8 +54,10 @@ All notable changes to Heybe are documented in this file.
 - Comprehensive pytest suite covering CLI/config/redaction/process/dev/system/
   files/tools/notify/media/scripts/cron/schedulers/jobs/interactive behavior,
   plus GitHub Actions CI for Linux and macOS.
-- Documentation: README, AGENTS.md, CONTRIBUTING.md, architecture, configuration,
-  scheduling, adding-a-command guides, and example TOML files.
+- Documentation: MkDocs Material site with concise home, getting-started,
+  usage, configuration, scheduling, architecture, contributing and
+  troubleshooting pages, plus README, AGENTS.md, CONTRIBUTING.md and example
+  TOML files.
 
 ### Notes
 

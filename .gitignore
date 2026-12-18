@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 build/
 dist/
+site/
 
 # Test and tooling caches
 .pytest_cache/

@@ -18,6 +18,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run ty check
 uv run pytest
+uv run mkdocs build --strict
 uv build
 ```
 
@@ -72,6 +73,7 @@ to format.
 
 ## Documentation
 
-Update `README.md`, `CHANGELOG.md`, and relevant `docs/*.md` and `examples/*.toml`
-when behavior changes. `docs/adding-a-command.md` is the reference for adding
-modules and adapters.
+Docs are built with MkDocs Material (`mkdocs.yml`, `docs/`). Update
+`README.md`, `CHANGELOG.md`, relevant `docs/*.md`, and `examples/*.toml` when
+behavior changes; keep pages short and verify with `uv run mkdocs build --strict`.
+`docs/adding-a-command.md` is the reference for adding modules and adapters.

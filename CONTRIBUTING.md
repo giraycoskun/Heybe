@@ -21,8 +21,12 @@ strongly typed modules and a predictable CLI experience.
    uv run ruff format --check .
    uv run ty check
    uv run pytest
+   uv run mkdocs build --strict
    uv build
    ```
+
+   Preview the documentation site with
+   `uv run mkdocs serve -a 127.0.0.1:8000`.
 
 ## Workflow
 

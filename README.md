@@ -303,6 +303,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run ty check
 uv run pytest
+uv run mkdocs build --strict
 uv build
 ```
 
@@ -342,12 +343,23 @@ examples/                  # example configuration files
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Adding a command or adapter](docs/adding-a-command.md)
+The documentation site is built with MkDocs Material:
+
+```bash
+uv run mkdocs serve -a 127.0.0.1:8000   # live preview
+uv run mkdocs build --strict            # verify build
+```
+
+- [Documentation home](docs/index.md)
+- [Getting started](docs/getting-started.md)
+- [Usage](docs/usage.md)
 - [Configuration](docs/configuration.md)
 - [Scheduling](docs/scheduling.md)
-- [Contributing](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
+- [Architecture](docs/architecture.md)
+- [Adding a command or adapter](docs/adding-a-command.md)
+- [Contributing](docs/development.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md)
 
 ## Troubleshooting
 

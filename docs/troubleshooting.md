@@ -1,0 +1,19 @@
+# Troubleshooting
+
+| Symptom | Cause and action |
+| --- | --- |
+| `Required executable '...' was not found` | Optional tool is not on `PATH`. Install it or set its path in `[tools]` or `HEYBE_TOOLS_*`; check with `heybe tools doctor`. |
+| `Output file already exists` | Pass `--overwrite` or choose another `--output` path. Heybe never overwrites media outputs by default. |
+| Configuration error | Run `heybe config validate`; the error names the file and offending key. Missing config files use defaults. |
+| `config edit` refuses to run | Set `$VISUAL` or `$EDITOR`; `--no-input` and `--json` block interactive editors (use `--dry-run` to preview). |
+| Discord webhook not configured | Export `HEYBE_DISCORD_WEBHOOK_URL` or `DISCORD_WEBHOOK_URL`. Use `--dry-run` to preview, `heybe notify providers` to check status. |
+| Discord HTTP 429 | Webhook is rate-limited; wait for the retry delay reported in the error. |
+| Could not detect shell for completion | Set `HEYBE_SHELL=bash` or `HEYBE_SHELL=zsh` before running `--show-completion` or `--install-completion`. |
+| `Scheduling is not supported on platform` | Only Linux (systemd) and macOS (launchd) are supported; `HEYBE_SCHEDULER_BACKEND` is intended for testing. |
+| `systemctl` fails with user bus error | No user systemd manager in this environment (some containers/WSL). Run in a normal user session. |
+| launchd `bootstrap` fails | LaunchAgents need a logged-in macOS GUI session for `gui/<uid>`. |
+| Timers do not run while logged out | On Linux enable lingering once: `loginctl enable-linger "$USER"`. Launchd agents require login. |
+| Job skipped with overlap message | Another execution holds the per-job lock; wait for it or adjust the schedule. |
+| Job timed out | Increase `timeout` or `[jobs] default_timeout`; inspect `heybe jobs logs NAME`. |
+| Old history or logs remain | Retention runs after job executions; check `[jobs] history_retention_days`, `history_max_entries` and `log_max_bytes`. |
+| MkDocs build warnings or failures | Run `uv run mkdocs build --strict` and fix broken internal links or config in `mkdocs.yml`. |

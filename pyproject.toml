@@ -20,6 +20,7 @@ heybe = "heybe.cli:app"
 
 [dependency-groups]
 dev = [
+    "mkdocs-material>=9.8.3",
     "pytest>=8.4.0",
     "pytest-cov>=6.2.0",
     "ruff>=0.12.0",
