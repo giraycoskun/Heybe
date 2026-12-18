@@ -109,7 +109,7 @@ def _create_app() -> typer.Typer:
             typer.Option(
                 "--library",
                 metavar="PATH",
-                help="Music library folder (overrides music.library).",
+                help="Music library folder. Defaults to music.library.",
             ),
         ] = None,
         cookie_file: Annotated[
@@ -117,7 +117,7 @@ def _create_app() -> typer.Typer:
             typer.Option(
                 "--cookie-file",
                 metavar="PATH",
-                help="YouTube Music cookies.txt file (overrides music.cookie_file).",
+                help="YouTube Music cookies.txt file. Defaults to music.cookie_file.",
             ),
         ] = None,
     ) -> None:
@@ -152,7 +152,7 @@ def _create_app() -> typer.Typer:
             typer.Option(
                 "--library",
                 metavar="PATH",
-                help="Music library folder (overrides music.library).",
+                help="Music library folder. Defaults to music.library.",
             ),
         ] = None,
         cookie_file: Annotated[
@@ -160,7 +160,7 @@ def _create_app() -> typer.Typer:
             typer.Option(
                 "--cookie-file",
                 metavar="PATH",
-                help="YouTube Music cookies.txt file (overrides music.cookie_file).",
+                help="YouTube Music cookies.txt file. Defaults to music.cookie_file.",
             ),
         ] = None,
     ) -> None:
@@ -190,7 +190,7 @@ def _create_app() -> typer.Typer:
             typer.Option(
                 "--library",
                 metavar="PATH",
-                help="Music library folder (overrides music.library).",
+                help="Music library folder. Defaults to music.library.",
             ),
         ] = None,
         cookie_file: Annotated[
@@ -198,7 +198,7 @@ def _create_app() -> typer.Typer:
             typer.Option(
                 "--cookie-file",
                 metavar="PATH",
-                help="YouTube Music cookies.txt file (overrides music.cookie_file).",
+                help="YouTube Music cookies.txt file. Defaults to music.cookie_file.",
             ),
         ] = None,
     ) -> None:

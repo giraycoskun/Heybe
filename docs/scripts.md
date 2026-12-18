@@ -13,14 +13,14 @@ Registrations are stored in `~/.config/heybe/scripts.toml` (override with
 heybe scripts add NAME PATH [OPTIONS]
 ```
 
-| Option | Description |
-| --- | --- |
-| `--description`, `-d TEXT` | Short description |
-| `--interpreter`, `-i EXE` | Interpreter executable, e.g. `python3` or `bash` |
-| `--working-dir PATH` | Existing directory to run from |
-| `--env KEY=VALUE` | Repeatable environment entry; values may reference `${VAR}` |
-| `--timeout SECONDS` | Timeout from `1` to `86400` |
-| `--force` | Replace an existing registration with the same name |
+| Option | Description | Default |
+| --- | --- | --- |
+| `--description`, `-d TEXT` | Short description | `""` |
+| `--interpreter`, `-i EXE` | Interpreter executable, e.g. `python3` or `bash` | inferred from extension/executable bit |
+| `--working-dir PATH` | Existing directory to run from | current directory |
+| `--env KEY=VALUE` | Repeatable environment entry; values may reference `${VAR}` | none |
+| `--timeout SECONDS` | Timeout from `1` to `86400` | `scripts.default_timeout` (`300`) |
+| `--force` | Replace an existing registration with the same name | `false` |
 
 Script names start with a letter or digit and contain only letters, digits,
 dots, underscores, and hyphens. `PATH` must be an existing file. If no
@@ -60,7 +60,9 @@ heybe scripts run NAME [OPTIONS] [-- ARGS...]
 ```
 
 Run a registered script with an explicit argument list. Arguments after `--` are
-forwarded to the script. `--timeout` overrides the script timeout for this run.
+forwarded to the script. `--timeout` overrides the script timeout for this run;
+it defaults to the script's configured timeout or `scripts.default_timeout`
+(`300` seconds). `--dry-run` and `--json` default to `false`.
 Human runs stream stdout/stderr; JSON returns `script`, redacted `command`,
 `cwd`, `timeout`, `env_keys`, `dry_run`, `exit_code`, `timed_out`, `cancelled`,
 `duration_seconds`, and redacted `stdout`/`stderr`.

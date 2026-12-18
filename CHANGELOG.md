@@ -9,6 +9,11 @@ All notable changes to Heybe are documented in this file.
 - `config init` now prints the available configuration as syntax-highlighted
   TOML after creating files.
 
+### Changed
+
+- CLI help and command documentation now state config-backed default values for
+  media concurrency, music library/cookies, script timeouts, and related options.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
