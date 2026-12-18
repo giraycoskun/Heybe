@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,8 @@ from typing import Any
 import pytest
 
 from heybe.core.errors import NotFoundError, UsageError
+from heybe.core.process import ProcessRunner
+from heybe.integrations.spotdl import SpotDLAdapter
 from heybe.modules.music import service as music_service
 from tests.helpers import parse_json
 
@@ -65,6 +68,7 @@ def music_env(tmp_path: Path, make_executable: Any) -> MusicEnv:
         "HEYBE_TOOLS_SPOTDL": str(spotdl),
         "HEYBE_MUSIC_LIBRARY": str(library),
         "HEYBE_MUSIC_COOKIE_FILE": str(cookie),
+        "HEYBE_MUSIC_CONCURRENCY": "1",
         "FAKE_SPOTDL_LOG": str(log),
     }
     return MusicEnv(env=env, log=log, library=library, cookie=cookie, spotdl=spotdl)
@@ -147,6 +151,7 @@ def test_music_create_json_human_and_args(invoke: Any, music_env: MusicEnv) -> N
     assert payload["operation"] == "create"
     assert payload["library"] == str(music_env.library.resolve())
     assert payload["dry_run"] is False
+    assert payload["concurrency"] == 1
     assert payload["count"] == 1
 
     item = payload["results"][0]
@@ -462,10 +467,12 @@ def test_music_sync_reports_progress_callbacks(music_env: MusicEnv, tmp_path: Pa
         library=music_env.library,
         spotdl=spotdl,
         runner=runner,
+        concurrency=1,
         on_total=totals.append,
         on_complete=lambda result: completed.append(result.playlist),
     )
     assert report.operation == "sync-all"
+    assert report.concurrency == 1
     assert totals == [2]
     assert completed == ["Alpha", "Beta"]
     assert [item.playlist for item in report.results] == ["Alpha", "Beta"]
@@ -515,6 +522,84 @@ def test_music_sync_reports_progress_callbacks(music_env: MusicEnv, tmp_path: Pa
     assert create_totals == [1]
     assert created == ["Fresh"]
     assert create.results[0].ok is True
+
+
+def test_music_sync_library_bounds_concurrency_and_serializes_shared_folders(
+    music_env: MusicEnv, monkeypatch: Any
+) -> None:
+    alpha = music_env.library / "Alpha"
+    alpha.mkdir(parents=True)
+    for name in ("a1", "a2"):
+        (alpha / f"{name}.spotdl").write_text("{}", encoding="utf-8")
+    beta = music_env.library / "Beta"
+    beta.mkdir(parents=True)
+    (beta / "b1.spotdl").write_text("{}", encoding="utf-8")
+    gamma = music_env.library / "Gamma"
+    gamma.mkdir(parents=True)
+    (gamma / "g1.spotdl").write_text("{}", encoding="utf-8")
+
+    lock = threading.Lock()
+    barrier = threading.Barrier(2, timeout=2)
+    active = 0
+    peak = 0
+    folder_active: dict[Path, int] = {}
+    folder_peak: dict[Path, int] = {}
+    completed: list[str] = []
+
+    def fake_run(target: Any, **kwargs: Any) -> music_service.SyncResult:
+        nonlocal active, peak
+        folder = target.folder
+        with lock:
+            active += 1
+            peak = max(peak, active)
+            folder_active[folder] = folder_active.get(folder, 0) + 1
+            folder_peak[folder] = max(folder_peak.get(folder, 0), folder_active[folder])
+        if target.sync_file.name in {"a1.spotdl", "b1.spotdl"}:
+            barrier.wait()
+        try:
+            threading.Event().wait(0.03)
+        finally:
+            with lock:
+                active -= 1
+                folder_active[folder] -= 1
+        return music_service.SyncResult(
+            playlist=target.playlist,
+            folder=str(target.folder),
+            sync_file=str(target.sync_file),
+            ok=True,
+            dry_run=bool(kwargs.get("dry_run")),
+            command=("spotdl", "sync"),
+        )
+
+    monkeypatch.setattr(music_service, "_spotdl_executable", lambda *args, **kwargs: "spotdl")
+    monkeypatch.setattr(music_service, "_run_sync_target", fake_run)
+    runner = ProcessRunner(base_env={})
+    spotdl = SpotDLAdapter(runner=runner, path_override="/tmp/fake-spotdl")
+    totals: list[int] = []
+    report = music_service.sync_library(
+        library=music_env.library,
+        spotdl=spotdl,
+        runner=runner,
+        concurrency=2,
+        on_total=totals.append,
+        on_complete=lambda result: completed.append(result.sync_file),
+    )
+
+    expected = [str(path) for path in sorted(music_env.library.rglob("*.spotdl"))]
+    assert totals == [4]
+    assert peak == 2
+    assert all(count == 1 for count in folder_peak.values())
+    assert report.concurrency == 2
+    assert [result.sync_file for result in report.results] == expected
+    assert sorted(completed) == expected
+
+    with pytest.raises(UsageError):
+        music_service.sync_library(
+            library=music_env.library,
+            spotdl=spotdl,
+            runner=runner,
+            concurrency=0,
+        )
 
 
 def test_music_sync_all_empty_and_missing_library(

@@ -39,6 +39,15 @@ to format.
   `Annotated` option annotations.
 - Use the shared `ProcessRunner` in `core/process.py` for external commands.
   Never invoke a shell or interpolate user input into shell command strings.
+- Parallelize independent work with bounded concurrency through
+  `run_bounded_batch` in `core/process.py`, and validate worker counts with
+  `validate_concurrency` (`1`-`32`). For user-facing batches, expose
+  `--concurrency` / `-j` and a module config setting with `HEYBE_<MODULE>_CONCURRENCY`
+  override following the standard precedence. Preserve input order in results,
+  keep callbacks and streamed output thread-safe, and keep dependent steps or
+  operations that write to the same target serialized. New modules and
+  integrations must apply this pattern wherever work items or external calls
+  are independent; never spawn unbounded workers.
 - Use `core/redaction.py` helpers whenever arguments, errors, output, logs,
   history, or configuration might contain credentials or webhook URLs.
 - Keep external tools optional; never auto-install them or run dependency checks
@@ -68,6 +77,9 @@ to format.
 - For job runner tests use `HEYBE_EXECUTABLE` with a fake executable to observe
   exact arguments and control stdout/stderr/exit/timeout without spawning a
   real Heybe process.
+- For parallel workflows, test bounded concurrency (peak active workers),
+  deterministic result ordering, invalid worker-count errors, and that work
+  sharing a target folder or dependent step remains serialized.
 - Prefer extending existing test files; cover JSON validity, exit codes, error
   sanitization, boundary cases, and dry-run behavior.
 

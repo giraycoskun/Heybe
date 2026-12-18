@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import threading
+import time
 from pathlib import Path
+
+import pytest
 
 from heybe.modules.files import service as files_service
 from tests.helpers import parse_json
@@ -125,6 +129,40 @@ def test_hash_and_checksum_report_progress(tmp_path):
     assert result.digest == digest
 
 
+def test_find_duplicates_bounds_concurrency_and_preserves_groups(tmp_path, monkeypatch):
+    for index in range(3):
+        size = 40 + index * 10
+        _write(tmp_path / f"pair-{index}-a.bin", size, bytes([index + 1]))
+        _write(tmp_path / f"pair-{index}-b.bin", size, bytes([index + 1]))
+
+    original_hash = files_service.hash_file
+    lock = threading.Lock()
+    active = 0
+    peak = 0
+
+    def slow_hash(path, **kwargs):
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        try:
+            time.sleep(0.04)
+            return original_hash(path, **kwargs)
+        finally:
+            with lock:
+                active -= 1
+
+    monkeypatch.setattr(files_service, "hash_file", slow_hash)
+    result = files_service.find_duplicates(tmp_path, concurrency=2)
+    assert peak == 2
+    assert result.concurrency == 2
+    assert len(result.groups) == 3
+    assert [group.size_bytes for group in result.groups] == [60, 50, 40]
+
+    with pytest.raises(files_service.UsageError):
+        files_service.find_duplicates(tmp_path, concurrency=0)
+
+
 def test_find_duplicates_reports_progress(tmp_path):
     duplicate_a = _write(tmp_path / "duplicate-a.bin", 40, b"same")
     duplicate_b = _write(tmp_path / "nested" / "duplicate-b.bin", 40, b"same")
@@ -192,6 +230,7 @@ def test_files_cli_json_and_human(invoke, tmp_path):
     duplicates = invoke(["files", "duplicates", str(tmp_path), "--json"])
     assert duplicates.exit_code == 0
     dup_payload = parse_json(duplicates)
+    assert dup_payload["concurrency"] == 2
     assert dup_payload["duplicate_groups"] == 1
     assert dup_payload["duplicate_files"] == 1
     assert dup_payload["reclaimable_bytes"] == 10

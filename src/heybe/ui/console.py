@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict, is_dataclass
@@ -93,6 +94,7 @@ class Output:
         self.no_input = no_input
         self._stdout_console: Any = None
         self._stderr_console: Any = None
+        self._stream_lock = threading.Lock()
 
     def configure(
         self,
@@ -173,16 +175,18 @@ class Output:
     def raw_stdout(self, text: str, *, allow_json: bool = False) -> None:
         if self.json_output and not allow_json:
             return
-        sys.stdout.write(text)
-        if text and not text.endswith("\n"):
-            sys.stdout.write("\n")
-        sys.stdout.flush()
+        with self._stream_lock:
+            sys.stdout.write(text)
+            if text and not text.endswith("\n"):
+                sys.stdout.write("\n")
+            sys.stdout.flush()
 
     def raw_stderr(self, text: str) -> None:
-        sys.stderr.write(text)
-        if text and not text.endswith("\n"):
-            sys.stderr.write("\n")
-        sys.stderr.flush()
+        with self._stream_lock:
+            sys.stderr.write(text)
+            if text and not text.endswith("\n"):
+                sys.stderr.write("\n")
+            sys.stderr.flush()
 
     def emit_json(self, payload: Any) -> None:
         """Emit machine-readable JSON to stdout."""

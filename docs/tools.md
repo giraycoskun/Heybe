@@ -31,9 +31,9 @@ description. JSON returns `tools` entries with `name`, `description`,
 heybe tools doctor [--json]
 ```
 
-Inspect every supported tool, reporting its resolved path, version output, or
-missing/error details. JSON includes `tools` (with `version` and `error` fields)
-and `all_available`.
+Inspect every supported tool concurrently, reporting its resolved path, version
+output, or missing/error details. Results keep the stable tool order. JSON
+includes `tools` (with `version` and `error` fields) and `all_available`.
 
 ## Tool-specific inspection
 

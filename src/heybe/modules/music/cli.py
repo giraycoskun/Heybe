@@ -211,12 +211,23 @@ def _create_app() -> typer.Typer:
                 help="YouTube Music cookies.txt file. Defaults to music.cookie_file.",
             ),
         ] = None,
+        concurrency: Annotated[
+            int | None,
+            typer.Option(
+                "--concurrency",
+                "-j",
+                min=1,
+                max=32,
+                help="Maximum playlist folders synced concurrently. Defaults to music.concurrency.",
+            ),
+        ] = None,
     ) -> None:
         """Discover every .spotdl sync file in the library and sync them all."""
 
         runtime = runtime_from_context(ctx)
 
         def action() -> SyncReport:
+            resolved = concurrency if concurrency is not None else runtime.config.music.concurrency
             with runtime.output.progress(
                 "Syncing music library", total=None, transient=True
             ) as progress:
@@ -226,6 +237,7 @@ def _create_app() -> typer.Typer:
                     spotdl=_spotdl_adapter(runtime),
                     runner=runtime.processes,
                     dry_run=runtime.dry_run,
+                    concurrency=resolved,
                     on_output=_output_callback(runtime),
                     on_total=progress.set_total,
                     on_complete=lambda _result: progress.advance(),

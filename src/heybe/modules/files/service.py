@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from heybe.core.errors import NotFoundError, UsageError
+from heybe.core.process import run_bounded_batch, validate_concurrency
 
 DEFAULT_CHUNK_SIZE = 1024 * 1024
 
@@ -45,6 +46,7 @@ class DuplicateResult:
     skipped: int
     duplicate_files: int
     reclaimable_bytes: int
+    concurrency: int = 1
 
 
 @dataclass(frozen=True)
@@ -151,11 +153,13 @@ def hash_file(
 def find_duplicates(
     path: str | Path,
     *,
+    concurrency: int = 2,
     on_total: Callable[[int], None] | None = None,
     on_complete: Callable[[Path], None] | None = None,
 ) -> DuplicateResult:
     """Find duplicate files by grouping candidates by size before hashing."""
 
+    concurrency = validate_concurrency(concurrency)
     root = _validate_root(path)
     files, skipped = _scan_files(root)
     by_size: dict[int, list[Path]] = {}
@@ -169,26 +173,43 @@ def find_duplicates(
         total_scanned += 1
         by_size.setdefault(stat.st_size, []).append(file_path)
 
-    candidate_count = sum(
-        len(candidates) for candidates in by_size.values() if len(candidates) >= 2
-    )
+    candidates = [
+        (size_bytes, candidate)
+        for size_bytes, group in by_size.items()
+        if len(group) >= 2
+        for candidate in sorted(group, key=lambda item: str(item))
+    ]
     if on_total is not None:
-        on_total(candidate_count)
-    groups: list[DuplicateGroup] = []
-    for size_bytes, candidates in by_size.items():
-        if len(candidates) < 2:
+        on_total(len(candidates))
+
+    def _hash_candidate(item: tuple[int, Path]) -> str | None:
+        _size_bytes, candidate = item
+        try:
+            return hash_file(candidate)
+        except (OSError, UsageError):
+            return None
+
+    outcomes = run_bounded_batch(
+        candidates,
+        _hash_candidate,
+        max_workers=concurrency,
+        on_complete=(
+            (lambda outcome: on_complete(outcome.item[1])) if on_complete is not None else None
+        ),
+    )
+    digests_by_size: dict[int, dict[str, list[Path]]] = {}
+    for outcome in outcomes:
+        if outcome.error is not None:
+            raise outcome.error
+        size_bytes, candidate = outcome.item
+        digest = outcome.value
+        if digest is None:
+            skipped += 1
             continue
-        by_digest: dict[str, list[Path]] = {}
-        for candidate in sorted(candidates, key=lambda item: str(item)):
-            try:
-                digest = hash_file(candidate)
-            except (OSError, UsageError):
-                skipped += 1
-                continue
-            finally:
-                if on_complete is not None:
-                    on_complete(candidate)
-            by_digest.setdefault(digest, []).append(candidate)
+        digests_by_size.setdefault(size_bytes, {}).setdefault(digest, []).append(candidate)
+
+    groups: list[DuplicateGroup] = []
+    for size_bytes, by_digest in digests_by_size.items():
         for digest, matching in by_digest.items():
             if len(matching) > 1:
                 groups.append(
@@ -208,6 +229,7 @@ def find_duplicates(
         skipped=skipped,
         duplicate_files=duplicate_files,
         reclaimable_bytes=reclaimable_bytes,
+        concurrency=concurrency,
     )
 
 
@@ -254,6 +276,7 @@ def largest_to_dict(result: LargestResult) -> dict[str, Any]:
 def duplicates_to_dict(result: DuplicateResult) -> dict[str, Any]:
     return {
         "path": str(result.root),
+        "concurrency": result.concurrency,
         "groups": [
             {
                 "size_bytes": group.size_bytes,

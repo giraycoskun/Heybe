@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from heybe.core.errors import HeybeError, NotFoundError, UsageError
-from heybe.core.process import ProcessRunner
+from heybe.core.process import ProcessRunner, run_bounded_batch, validate_concurrency
 from heybe.core.redaction import redact_args, redact_text, sensitive_argument_values
 from heybe.integrations.spotdl import SpotDLAdapter
 
@@ -74,6 +75,7 @@ class SyncReport:
     library: str
     dry_run: bool
     results: tuple[SyncResult, ...]
+    concurrency: int = 1
 
     @property
     def exit_code(self) -> int:
@@ -87,6 +89,7 @@ class SyncReport:
             "operation": self.operation,
             "library": self.library,
             "dry_run": self.dry_run,
+            "concurrency": self.concurrency,
             "count": len(self.results),
             "results": [result.to_dict() for result in self.results],
         }
@@ -184,6 +187,7 @@ def _run_sync_target(
     executable: str,
     dry_run: bool,
     on_output: Callable[[str, str], None] | None,
+    cancel_event: threading.Event | None = None,
 ) -> SyncResult:
     command = spotdl.sync_command(
         query if query is not None else target.sync_file,
@@ -214,6 +218,7 @@ def _run_sync_target(
         command,
         cwd=target.folder,
         check=False,
+        cancel_event=cancel_event,
         on_output=wrapped_output,
     )
     if result.ok:
@@ -273,6 +278,7 @@ def create_playlist(
     on_output: Callable[[str, str], None] | None = None,
     on_total: Callable[[int], None] | None = None,
     on_complete: Callable[[SyncResult], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> SyncReport:
     cleaned_name = validate_playlist_name(name)
     cleaned_query = validate_query(query)
@@ -310,6 +316,7 @@ def create_playlist(
         executable=executable,
         dry_run=dry_run,
         on_output=on_output,
+        cancel_event=cancel_event,
     )
     if on_complete is not None:
         on_complete(result)
@@ -338,6 +345,7 @@ def sync_playlist(
     on_output: Callable[[str, str], None] | None = None,
     on_total: Callable[[int], None] | None = None,
     on_complete: Callable[[SyncResult], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> SyncReport:
     cleaned_name = validate_playlist_name(name)
     library_path = require_library(library)
@@ -361,6 +369,7 @@ def sync_playlist(
     executable = _spotdl_executable(spotdl, dry_run=dry_run)
     if on_total is not None:
         on_total(len(sync_files))
+    cancel = cancel_event or threading.Event()
     results: list[SyncResult] = []
     for sync_file in sync_files:
         result = _run_sync_target(
@@ -372,6 +381,7 @@ def sync_playlist(
             executable=executable,
             dry_run=dry_run,
             on_output=on_output,
+            cancel_event=cancel,
         )
         results.append(result)
         if on_complete is not None:
@@ -391,10 +401,13 @@ def sync_library(
     spotdl: SpotDLAdapter,
     runner: ProcessRunner,
     dry_run: bool = False,
+    concurrency: int = 2,
     on_output: Callable[[str, str], None] | None = None,
     on_total: Callable[[int], None] | None = None,
     on_complete: Callable[[SyncResult], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> SyncReport:
+    concurrency = validate_concurrency(concurrency)
     library_path = require_library(library)
     targets = discover_sync_targets(library_path)
     if not targets:
@@ -405,30 +418,57 @@ def sync_library(
             library=str(library_path),
             dry_run=dry_run,
             results=(),
+            concurrency=concurrency,
         )
 
     cookie = resolve_cookie_file(cookie_file)
     executable = _spotdl_executable(spotdl, dry_run=dry_run)
     if on_total is not None:
         on_total(len(targets))
-    results: list[SyncResult] = []
-    for target in targets:
-        result = _run_sync_target(
-            target,
-            query=None,
-            cookie_file=cookie,
-            spotdl=spotdl,
-            runner=runner,
-            executable=executable,
-            dry_run=dry_run,
-            on_output=on_output,
-        )
-        results.append(result)
-        if on_complete is not None:
-            on_complete(result)
+    cancel = cancel_event or threading.Event()
+
+    grouped: dict[Path, list[tuple[int, SyncTarget]]] = {}
+    for index, target in enumerate(targets):
+        grouped.setdefault(target.folder, []).append((index, target))
+
+    def _sync_folder(entries: list[tuple[int, SyncTarget]]) -> list[tuple[int, SyncResult]]:
+        folder_results: list[tuple[int, SyncResult]] = []
+        for index, target in entries:
+            result = _run_sync_target(
+                target,
+                query=None,
+                cookie_file=cookie,
+                spotdl=spotdl,
+                runner=runner,
+                executable=executable,
+                dry_run=dry_run,
+                on_output=on_output,
+                cancel_event=cancel,
+            )
+            folder_results.append((index, result))
+            if on_complete is not None:
+                on_complete(result)
+        return folder_results
+
+    outcomes = run_bounded_batch(
+        list(grouped.values()),
+        _sync_folder,
+        max_workers=concurrency,
+        cancel_event=cancel,
+    )
+    indexed_results: list[tuple[int, SyncResult]] = []
+    for outcome in outcomes:
+        if outcome.error is not None:
+            raise outcome.error
+        assert outcome.value is not None
+        indexed_results.extend(outcome.value)
+    ordered_results = tuple(
+        result for _, result in sorted(indexed_results, key=lambda pair: pair[0])
+    )
     return SyncReport(
         operation="sync-all",
         library=str(library_path),
         dry_run=dry_run,
-        results=tuple(results),
+        results=ordered_results,
+        concurrency=concurrency,
     )

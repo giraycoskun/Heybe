@@ -52,6 +52,11 @@ changes.
   modules; Typer 0.29 needs evaluated `Annotated` metadata.
 - Use `ProcessRunner` with explicit argument lists and `shell=False`. Never
   build shell command strings from input.
+- Parallelize independent batch work with `run_bounded_batch` and
+  `validate_concurrency`; expose `--concurrency` / `-j` and module config/env
+  overrides for user-facing batches. Keep result order deterministic, keep
+  callbacks and streamed output thread-safe, and serialize work that shares a
+  target or depends on earlier steps.
 - Redact credentials, webhook URLs and sensitive arguments in errors, logs,
   history and configuration output with `core/redaction.py`.
 - Keep heavy imports lazy; avoid network requests or dependency checks during

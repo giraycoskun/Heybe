@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 import httpx
 import pytest
 
 from heybe.core.errors import ConfigurationError, NotificationError, UsageError
+from heybe.integrations.base import ToolInspection
 from heybe.integrations.discord import (
     DiscordProvider,
     resolve_webhook_url,
@@ -16,6 +19,7 @@ from heybe.integrations.discord import (
 )
 from heybe.integrations.notifications import DeliveryResult
 from heybe.modules.notify import service as notify_service
+from heybe.modules.tools import service as tools_service
 from tests.helpers import parse_json
 
 WEBHOOK = "https://discord.com/api/webhooks/123456/test-token"
@@ -85,6 +89,43 @@ def test_tools_with_fake_binaries(invoke, make_executable):
 
     bad_sub = invoke(["tools", "spotdl", "bogus"], env=env)
     assert bad_sub.exit_code == 2
+
+
+def test_tools_doctor_inspects_adapters_concurrently(monkeypatch):
+    active = 0
+    peak = 0
+    lock = threading.Lock()
+
+    class FakeAdapter:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def inspect(self):
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            try:
+                time.sleep(0.05)
+            finally:
+                with lock:
+                    active -= 1
+            return ToolInspection(
+                name=self.name,
+                description=f"{self.name} tool",
+                available=True,
+                executable=self.name,
+                version="1.0",
+                install_hint="install",
+            )
+
+    def fake_build_adapters(config, runner):
+        return {name: FakeAdapter(name) for name in tools_service.TOOL_NAMES}
+
+    monkeypatch.setattr(tools_service, "build_adapters", fake_build_adapters)
+    inspections = tools_service.doctor_tools(object(), object())
+    assert peak >= 2
+    assert [inspection.name for inspection in inspections] == list(tools_service.TOOL_NAMES)
 
 
 def test_tools_missing_binaries(invoke):

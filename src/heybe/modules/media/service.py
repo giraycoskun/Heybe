@@ -12,7 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from heybe.core.errors import HeybeError, NotFoundError, UsageError
-from heybe.core.process import ProcessRunner, run_bounded_batch
+from heybe.core.process import (
+    ProcessRunner,
+    run_bounded_batch,
+    validate_concurrency,
+)
 from heybe.core.redaction import format_command, redact_args, redact_text
 from heybe.integrations.ffmpeg import FFmpegAdapter, FFprobeAdapter
 
@@ -151,12 +155,6 @@ def validate_timestamp(value: str) -> str:
         f"Invalid timestamp '{value}'.",
         hint="Use seconds (e.g. 5.5), MM:SS, or HH:MM:SS.",
     )
-
-
-def validate_concurrency(value: int) -> int:
-    if value < 1 or value > 32:
-        raise UsageError("Concurrency must be between 1 and 32.")
-    return value
 
 
 def _parse_int(value: Any) -> int | None:
