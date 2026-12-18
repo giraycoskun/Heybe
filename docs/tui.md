@@ -21,44 +21,49 @@ to the launch command are preserved when the selected command runs.
 
 ## Interface
 
-The screen has two panes:
+The screen starts with a **main menu of command groups** such as `dev`, `media`,
+`music`, `files`, `system`, `notify`, `scripts`, `jobs`, `tools`, and `config`.
+Selecting a group opens its command list. Selecting a command shows its
+summary, synopsis, parameters, and an arguments input with a live command
+preview.
 
-- **Commands** on the left lists every built-in module command with a search
-  box above it.
-- **Command detail** on the right shows the command summary, synopsis,
-  parameters, and an arguments input with a live command preview.
-
-The Kilim logo is rendered behind the command detail as dim ASCII art. The
-detail text wraps to the available pane width and scrolls when it is longer
-than the pane, keeping its foreground content readable over the logo.
+Parameter details show whether each parameter is required or optional and the
+default value for optional parameters, matching the CLI help. The Kilim logo is
+rendered behind the command detail as dim colored ASCII art. Detail text wraps
+to the available pane width and scrolls when longer than the pane.
 
 ## Keys
 
 | Key | Action |
 | --- | --- |
-| `Up` / `Down` | Move through the filtered command list |
-| `/` or `Ctrl+F` | Focus the search box |
-| `Enter` in search | Return focus to the command list |
+| `Up` / `Down` | Move through groups or commands |
+| `Enter` on a group | Open the group's command list |
 | `Enter` on a command | Focus the arguments input |
-| `Esc` | Clear an active search unless editing arguments, or return focus to the command list |
+| `Esc` | Clear search, return focus to the list, or go back to the group menu |
+| `Enter` in search | Return focus to the list |
 | `Enter` in arguments | Run the selected command |
 | `Ctrl+R` | Run the selected command from anywhere |
-| `Tab` | Move focus between the command list, detail pane, arguments, and search |
+| `/` or `Ctrl+F` | Focus the search box |
+| `Tab` | Move focus between the list, detail pane, arguments, and search |
 | `PageUp` / `PageDown` | Scroll the focused command detail pane |
-| `Ctrl+C` | Cancel without running a command and exit with status `130` |
+| `Ctrl+C` | Copy selected text, or cancel and exit with status `130` when nothing is selected |
+| `Ctrl+Y` / `Cmd+C` | Copy selected text, or copy the current command line when nothing is selected |
 
-Long command details also respond to the mouse wheel.
+Drag with the mouse to select text, then press `Ctrl+C` or `Ctrl+Y`. Detail
+pane selections exclude the ASCII-art logo. Long command details also respond
+to the mouse wheel.
 
 ## Search
 
-Type in the search box to filter by module, command path, summary, parameter
-name, parameter help, or option flags. Multiple space-separated terms must all
-match. Matches in the command path are ranked first; otherwise results keep
-their registered module order.
+Search filters the current level: groups on the main menu, or commands inside
+an opened group. Type in the search box to filter by group or command path,
+summaries, parameter names, parameter help, or option flags. Multiple
+space-separated terms must all match. Matches in group or command paths are
+ranked first; otherwise results keep their registered module order.
 
-When nothing matches, the detail pane reports that no commands were found and
-disables the arguments input. Clear the search or press `Esc` from the command
-list to restore the full command list.
+When nothing matches, the detail pane reports that no entries were found and
+disables the arguments input. Clear the search or press `Esc` from the list to
+restore the current level.
 
 ## Arguments and execution
 
@@ -82,8 +87,8 @@ when invoked directly. Cancelling with `Ctrl+C` exits with status `130`.
 ## Configuration
 
 The `config set` and `config unset` commands are available from the command
-browser. Search for `config set`, focus the arguments input, and enter a dotted
-key and value:
+browser. Search for `config` at the main menu, open the Config group, then
+search for `set`. Focus the arguments input and enter a dotted key and value:
 
 ```text
 music.library ~/Music

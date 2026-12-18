@@ -71,16 +71,54 @@ def canvas_content_height(overlay: Text, *, width: int) -> int:
     return max(1, len(wrapped) + 2)
 
 
-def compose_logo_canvas(overlay: Text, *, width: int, height: int) -> Text:
-    """Compose command text over the dim ASCII Kilim logo."""
+def _blank_grid(width: int, height: int) -> list[list[tuple[str, Any]]]:
+    return [[(" ", None) for _ in range(width)] for _ in range(height)]
 
+
+def _place_overlay(grid: list[list[tuple[str, Any]]], overlay: Text, width: int) -> None:
+    wrapped, horizontal_padding = _wrap_overlay(overlay, width)
+    for line_index, line in enumerate(wrapped):
+        canvas_y = 1 + line_index
+        if canvas_y >= len(grid):
+            break
+        for col_index, (char, style) in enumerate(_line_cells(line)):
+            canvas_x = horizontal_padding + col_index
+            if canvas_x >= width:
+                break
+            grid[canvas_y][canvas_x] = (" ", None) if char == " " else (char, style)
+
+
+def _grid_text(grid: list[list[tuple[str, Any]]]) -> Text:
     from rich.text import Text
+
+    result = Text()
+    for row_index, row in enumerate(grid):
+        for char, style in row:
+            if style is None:
+                result.append(char)
+            else:
+                result.append(char, style=style)
+        if row_index < len(grid) - 1:
+            result.append("\n")
+    return result
+
+
+def compose_overlay_canvas(overlay: Text, *, width: int, height: int) -> Text:
+    """Compose only the foreground command text for clean text selection."""
 
     canvas_width = max(1, width)
     canvas_height = max(1, height)
-    grid: list[list[tuple[str, Any]]] = [
-        [(" ", None) for _ in range(canvas_width)] for _ in range(canvas_height)
-    ]
+    grid = _blank_grid(canvas_width, canvas_height)
+    _place_overlay(grid, overlay, canvas_width)
+    return _grid_text(grid)
+
+
+def compose_logo_canvas(overlay: Text, *, width: int, height: int) -> Text:
+    """Compose command text over the dim ASCII Kilim logo."""
+
+    canvas_width = max(1, width)
+    canvas_height = max(1, height)
+    grid = _blank_grid(canvas_width, canvas_height)
 
     logo_rows = logo_ascii_text().splitlines()
     logo_width = max(len(row) for row in logo_rows)
@@ -103,24 +141,5 @@ def compose_logo_canvas(overlay: Text, *, width: int, height: int) -> Text:
                 continue
             grid[canvas_y][canvas_x] = (char, LOGO_CHAR_STYLES.get(char))
 
-    wrapped, horizontal_padding = _wrap_overlay(overlay, canvas_width)
-    for line_index, line in enumerate(wrapped):
-        canvas_y = 1 + line_index
-        if canvas_y >= canvas_height:
-            break
-        for col_index, (char, style) in enumerate(_line_cells(line)):
-            canvas_x = horizontal_padding + col_index
-            if canvas_x >= canvas_width:
-                break
-            grid[canvas_y][canvas_x] = (" ", None) if char == " " else (char, style)
-
-    result = Text()
-    for row_index, row in enumerate(grid):
-        for char, style in row:
-            if style is None:
-                result.append(char)
-            else:
-                result.append(char, style=style)
-        if row_index < len(grid) - 1:
-            result.append("\n")
-    return result
+    _place_overlay(grid, overlay, canvas_width)
+    return _grid_text(grid)

@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import Any
 
 from rich.text import Text
 from textual.containers import VerticalScroll
 from textual.content import Content
+from textual.geometry import Offset
+from textual.selection import Selection
 from textual.widgets import Input, OptionList, Static
 
 from heybe.cli import app
 from heybe.core.registry import module_specs
 from heybe.ui import tui as tui_module
-from heybe.ui.ascii_logo import compose_logo_canvas, logo_ascii_text
-from heybe.ui.menu import collect_commands
+from heybe.ui.ascii_logo import compose_logo_canvas, compose_overlay_canvas, logo_ascii_text
+from heybe.ui.menu import collect_commands, collect_groups
 from heybe.ui.tui import DetailCanvas, HeybeTUI
 
 
@@ -27,6 +30,28 @@ def _static_plain(widget: Static) -> str:
 def _visible_screen_text(tui: HeybeTUI) -> str:
     strips = tui.screen._compositor.render_strips(tui.size)
     return "\n".join(strip.text.rstrip() for strip in strips)
+
+
+async def _enter_group(tui: HeybeTUI, pilot: Any, name: str) -> Input:
+    search = tui.query_one("#search", Input)
+    search.value = name
+    await pilot.pause()
+    assert tui.view == "groups"
+    assert tui.visible_groups
+    assert tui.visible_groups[0].name == name
+    await pilot.press("enter")
+    await pilot.pause()
+    assert tui.view == "commands"
+    assert tui.current_group is not None
+    assert tui.current_group.name == name
+    return search
+
+
+async def _filter_commands(tui: HeybeTUI, pilot: Any, query: str) -> Input:
+    search = tui.query_one("#search", Input)
+    search.value = query
+    await pilot.pause()
+    return search
 
 
 def test_collect_commands_shares_typer_tree_metadata():
@@ -45,6 +70,10 @@ def test_collect_commands_shares_typer_tree_metadata():
     config_commands = {command.path for command in tree["config"]}
     assert ("set",) in config_commands
     assert ("unset",) in config_commands
+    groups = collect_groups(app)
+    assert [group.name for group in groups] == [spec.name for spec in module_specs()]
+    assert all(group.summary for group in groups)
+    assert sum(len(group.commands) for group in groups) >= 40
 
 
 def test_ascii_logo_and_detail_canvas():
@@ -64,15 +93,21 @@ def test_ascii_logo_and_detail_canvas():
     assert all(len(line) == 35 for line in narrow_lines)
     assert "hello world" in narrow.plain
 
+    overlay = compose_overlay_canvas(Text("hello world"), width=35, height=12)
+    overlay_lines = overlay.plain.splitlines()
+    assert len(overlay_lines) == 12
+    assert all(len(line) == 35 for line in overlay_lines)
+    assert "hello world" in overlay.plain
+    assert "%" not in overlay.plain and "@" not in overlay.plain
+
 
 def test_tui_detail_scrolls_long_command_at_narrow_terminal():
     async def scenario():
         tui = HeybeTUI(app)
         async with tui.run_test(size=(80, 24)) as pilot:
             await pilot.pause()
-            search = tui.query_one("#search", Input)
-            search.value = "scripts add"
-            await pilot.pause()
+            await _enter_group(tui, pilot, "scripts")
+            await _filter_commands(tui, pilot, "add")
             assert tui.selected_command is not None
             assert tui.selected_command.full_path == ("scripts", "add")
 
@@ -106,6 +141,7 @@ def test_tui_preserves_arguments_when_reselecting_same_command():
         tui = HeybeTUI(app)
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
+            await _enter_group(tui, pilot, "dev")
             first = tui.visible_commands[0]
             second = tui.visible_commands[1]
             await pilot.press("enter")
@@ -151,30 +187,125 @@ def test_tui_ctrl_c_cancels_without_selection():
     assert asyncio.run(scenario()) is None
 
 
+def test_tui_groups_and_parameter_defaults():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            assert tui.view == "groups"
+            assert [group.name for group in tui.visible_groups] == [
+                spec.name for spec in module_specs()
+            ]
+            assert tui.visible_commands == []
+            assert tui.selected_command is None
+            arg_input = tui.query_one("#arg-input", Input)
+            assert arg_input.disabled
+            canvas = tui.query_one("#command-detail", DetailCanvas)
+            group_text = canvas.render().plain
+            assert "command group" in group_text
+            assert "dev" in group_text
+            assert "Generate secrets" in group_text
+
+            await _enter_group(tui, pilot, "dev")
+            detail = canvas.render().plain
+            assert "optional · default: 32" in detail
+            await pilot.press("down")
+            await pilot.pause()
+            assert "optional · default: 1" in canvas.render().plain
+
+            await _filter_commands(tui, pilot, "json format")
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("dev", "json")
+            detail = canvas.render().plain
+            assert "optional · default: 2" in detail
+            assert "optional · default: false" in detail
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert tui.view == "commands"
+            assert tui.query_one("#search", Input).value == ""
+            await pilot.press("escape")
+            await pilot.pause()
+            assert tui.view == "groups"
+            assert tui.selected_command is None
+            assert arg_input.disabled
+
+    asyncio.run(scenario())
+
+
+def test_tui_copies_selection_and_command_preview():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            await _enter_group(tui, pilot, "dev")
+            detail = tui.query_one("#command-detail", DetailCanvas)
+            tui.screen.selections = {detail: Selection(Offset(1, 1), Offset(13, 1))}
+            await pilot.pause()
+            assert tui.screen.get_selected_text() == "dev / secret"
+            tui.screen.selections = {}
+            await pilot.pause()
+
+            preview = tui.query_one("#command-preview", Static)
+            await pilot.mouse_down(preview, offset=(0, 0))
+            await pilot.mouse_up(preview, offset=(7, 0))
+            await pilot.pause()
+            selected = tui.screen.get_selected_text()
+            assert selected is not None
+            assert selected.strip() == "preview"
+
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert tui.clipboard == selected
+            assert tui.is_running
+
+            tui.screen.selections = {}
+            await pilot.pause()
+            await pilot.press("ctrl+y")
+            await pilot.pause()
+            assert tui.clipboard == "heybe dev secret"
+            assert tui.is_running
+
+    asyncio.run(scenario())
+
+
 def test_tui_searches_navigates_and_previews_arguments():
     async def scenario():
         tui = HeybeTUI(app)
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
             assert len(tui.commands) >= 40
-            assert len(tui.visible_commands) == len(tui.commands)
-            first = tui.visible_commands[0]
-            second = tui.visible_commands[1]
-            assert tui.selected_command is not None
-            assert tui.selected_command.full_path == first.full_path
+            assert tui.view == "groups"
+            assert len(tui.visible_groups) == len(tui.groups)
+            assert tui.visible_commands == []
+            assert tui.selected_command is None
             options = tui.query_one("#command-list", OptionList)
-            assert options.option_count == len(tui.commands)
+            assert options.option_count == len(tui.groups)
             assert tui.focused is options
 
             canvas = tui.query_one("#command-detail", DetailCanvas)
+            first_group = tui.visible_groups[0]
+            second_group = tui.visible_groups[1]
             rendered = canvas.render().plain
             assert "%" in rendered and "@" in rendered
-            assert f"{first.group} / {' '.join(first.path)}" in rendered
+            assert f"{first_group.name} / command group" in rendered
 
             await pilot.press("down")
             await pilot.pause()
+            assert f"{second_group.name} / command group" in canvas.render().plain
+
+            await pilot.press("enter")
+            await pilot.pause()
+            assert tui.view == "commands"
+            assert tui.current_group is not None
+            assert tui.current_group.name == second_group.name
+            first_command = tui.visible_commands[0]
             assert tui.selected_command is not None
-            assert tui.selected_command.full_path == second.full_path
+            assert tui.selected_command.full_path == first_command.full_path
+            assert options.option_count == len(second_group.commands)
+            assert f"{first_command.group} / {' '.join(first_command.path)}" in (
+                canvas.render().plain
+            )
 
             await pilot.press("ctrl+f")
             await pilot.pause()
@@ -219,9 +350,8 @@ def test_tui_returns_selected_command_arguments():
         tui = HeybeTUI(app)
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
-            search = tui.query_one("#search", Input)
-            search.value = "subtitles extract"
-            await pilot.pause()
+            await _enter_group(tui, pilot, "media")
+            await _filter_commands(tui, pilot, "subtitles extract")
             arg_input = tui.query_one("#arg-input", Input)
             arg_input.focus()
             arg_input.value = "video.mov --stream 2"
@@ -239,9 +369,8 @@ def test_tui_returns_config_set_arguments():
         tui = HeybeTUI(app)
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
-            search = tui.query_one("#search", Input)
-            search.value = "config set"
-            await pilot.pause()
+            await _enter_group(tui, pilot, "config")
+            await _filter_commands(tui, pilot, "set")
             assert tui.selected_command is not None
             assert tui.selected_command.full_path == ("config", "set")
             arg_input = tui.query_one("#arg-input", Input)
@@ -271,20 +400,49 @@ def test_tui_empty_search_and_back_to_commands():
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
             arg_input = tui.query_one("#arg-input", Input)
-            arg_input.value = "old"
-            await pilot.pause()
+            canvas = tui.query_one("#command-detail", DetailCanvas)
 
             await pilot.press("/")
             await pilot.pause()
             search = tui.query_one("#search", Input)
             assert tui.focused is search
+            search.value = "zzzz-no-such-group"
+            await pilot.pause()
+            assert tui.view == "groups"
+            assert tui.visible_groups == []
+            assert arg_input.disabled
+            assert "No matching groups" in canvas.render().plain
+
+            await pilot.press("enter")
+            await pilot.pause()
+            assert tui.focused is not None
+            assert tui.focused.id == "command-list"
+            await pilot.press("escape")
+            await pilot.pause()
+            assert search.value == ""
+            assert len(tui.visible_groups) == len(tui.groups)
+            assert tui.focused is not None
+            assert tui.focused.id == "command-list"
+
+            await pilot.press("enter")
+            await pilot.pause()
+            assert tui.view == "commands"
+            assert tui.current_group is not None
+            assert tui.current_group.name == "dev"
+            assert not arg_input.disabled
+            assert tui.selected_command is not None
+            assert tui.selected_command == tui.visible_commands[0]
+
+            arg_input.value = "old"
+            await pilot.pause()
+            await pilot.press("/")
+            await pilot.pause()
             search.value = "zzzz-no-such-command"
             await pilot.pause()
             assert tui.visible_commands == []
             assert tui.selected_command is None
             assert arg_input.disabled
             assert arg_input.value == ""
-            canvas = tui.query_one("#command-detail", DetailCanvas)
             assert "No matching commands" in canvas.render().plain
 
             await pilot.press("enter")
@@ -292,14 +450,22 @@ def test_tui_empty_search_and_back_to_commands():
             assert tui.focused is not None
             assert tui.focused.id == "command-list"
             assert search.value == "zzzz-no-such-command"
-
             await pilot.press("escape")
             await pilot.pause()
             assert search.value == ""
-            assert len(tui.visible_commands) == len(tui.commands)
+            assert len(tui.visible_commands) == len(tui.current_group.commands)
             assert not arg_input.disabled
-            assert tui.selected_command is not None
             assert tui.selected_command == tui.visible_commands[0]
+            assert tui.focused is not None
+            assert tui.focused.id == "command-list"
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert tui.view == "groups"
+            assert tui.current_group is None
+            assert tui.selected_command is None
+            assert len(tui.visible_groups) == len(tui.groups)
+            assert arg_input.disabled
             assert tui.focused is not None
             assert tui.focused.id == "command-list"
 

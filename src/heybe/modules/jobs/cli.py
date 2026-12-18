@@ -364,7 +364,7 @@ def _create_app() -> typer.Typer:
         name: Annotated[str, typer.Argument(help="Job name.")],
         execution: Annotated[
             str | None,
-            typer.Option("--execution", help="Specific execution ID to read."),
+            typer.Option("--execution", help="Specific execution ID to read. Defaults to latest."),
         ] = None,
     ) -> None:
         """Show the log for a job's latest (or selected) execution."""

@@ -33,7 +33,12 @@ heybe jobs logs NAME [--execution ID] [--json]
 - `run` executes a job immediately with the shared runner, timeout,
   interruption handling, logs, and history. `--dry-run` previews the command.
 - `history` reads SQLite execution rows (default limit `20`, max `1000`).
-- `logs` prints the latest or `--execution` log for a job.
+  `--job` filters to one job name (unset by default); `--json` defaults to
+  `false`.
+- `logs` prints the latest execution log, or the one selected with
+  `--execution ID`.
+- `--dry-run` and `--json` on `sync`, `run`, `enable`, and `disable` default to
+  `false`.
 
 ## Defining jobs
 

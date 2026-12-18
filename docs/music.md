@@ -16,8 +16,11 @@ library = "~/Music"
 | --- | --- | --- |
 | `[music] library` | `~/Music` | `HEYBE_MUSIC_LIBRARY`, `--library PATH` |
 | `[music] cookie_file` | unset | `HEYBE_MUSIC_COOKIE_FILE`, `--cookie-file PATH` |
+| `--dry-run`, `--json` | `false` | |
 
 CLI options override environment variables, which override `config.toml`.
+`--library` defaults to `music.library` (`~/Music`), and `--cookie-file`
+defaults to `music.cookie_file` (unset).
 
 Configure these values without editing TOML:
 

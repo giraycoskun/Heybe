@@ -187,6 +187,10 @@ def test_config_commands_lifecycle(invoke, xdg_env, tmp_path, app_paths):
     assert result.exit_code == 0
     assert app_paths.config_file.exists()
     assert app_paths.config_file.read_text(encoding="utf-8") == DEFAULT_CONFIG_TOML
+    assert "Available configuration:" in result.stdout
+    assert "[music]" in result.stdout
+    assert 'library = "~/Music"' in result.stdout
+    assert "history_max_entries = 1000" in result.stdout
 
     second = invoke(["config", "init"])
     assert second.exit_code == 2
@@ -228,6 +232,13 @@ def test_config_init_dry_run_does_not_write(invoke, app_paths):
     payload = parse_json(result)
     assert payload["dry_run"] is True
     assert str(app_paths.config_file) in payload["created"]
+    assert not app_paths.config_file.exists()
+
+    preview = invoke(["config", "init", "--dry-run"])
+    assert preview.exit_code == 0
+    assert f"[dry-run] Would create {app_paths.config_file}" in preview.stdout
+    assert "Available configuration:" in preview.stdout
+    assert "[music]" in preview.stdout
     assert not app_paths.config_file.exists()
 
 

@@ -2,6 +2,25 @@
 
 All notable changes to Heybe are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Grouped TUI main menu: the first screen lists built-in command groups, and
+  selecting a group shows its commands and detailed command pane.
+- TUI parameter details now show default values for optional parameters,
+  including flags and command arguments.
+- TUI text copy support: mouse selection can be copied with `Ctrl+C`, `Ctrl+Y`,
+  or `Cmd+C`; `Ctrl+Y` copies the current command line when nothing is
+  selected, and `Ctrl+C` cancels only when there is no selection.
+- `config init` now prints the available configuration as syntax-highlighted
+  TOML after creating files.
+
+### Changed
+
+- CLI help and command documentation now state config-backed default values for
+  media concurrency, music library/cookies, script timeouts, and related options.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

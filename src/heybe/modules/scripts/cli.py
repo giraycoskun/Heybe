@@ -68,7 +68,9 @@ def _create_app() -> typer.Typer:
         path: Annotated[Path, typer.Argument(help="Path to an existing script file.")],
         description: Annotated[
             str,
-            typer.Option("--description", "-d", help="Short description of the script."),
+            typer.Option(
+                "--description", "-d", help="Short description of the script. Defaults to empty."
+            ),
         ] = "",
         interpreter: Annotated[
             str | None,
@@ -88,7 +90,12 @@ def _create_app() -> typer.Typer:
         ] = None,
         timeout: Annotated[
             int | None,
-            typer.Option("--timeout", min=1, max=86400, help="Timeout in seconds."),
+            typer.Option(
+                "--timeout",
+                min=1,
+                max=86400,
+                help="Timeout in seconds. Defaults to scripts.default_timeout.",
+            ),
         ] = None,
         force: Annotated[
             bool,
@@ -191,7 +198,12 @@ def _create_app() -> typer.Typer:
         ] = None,
         timeout: Annotated[
             int | None,
-            typer.Option("--timeout", min=1, max=86400, help="Override the script timeout."),
+            typer.Option(
+                "--timeout",
+                min=1,
+                max=86400,
+                help="Timeout in seconds. Overrides the script timeout.",
+            ),
         ] = None,
     ) -> None:
         """Run a registered script with optional additional arguments."""

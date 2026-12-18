@@ -189,7 +189,11 @@ def _create_app() -> typer.Typer:
         concurrency: Annotated[
             int | None,
             typer.Option(
-                "--concurrency", "-j", min=1, max=32, help="Maximum concurrent operations."
+                "--concurrency",
+                "-j",
+                min=1,
+                max=32,
+                help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
     ) -> None:
@@ -244,7 +248,11 @@ def _create_app() -> typer.Typer:
         concurrency: Annotated[
             int | None,
             typer.Option(
-                "--concurrency", "-j", min=1, max=32, help="Maximum concurrent operations."
+                "--concurrency",
+                "-j",
+                min=1,
+                max=32,
+                help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
     ) -> None:
@@ -299,7 +307,11 @@ def _create_app() -> typer.Typer:
         concurrency: Annotated[
             int | None,
             typer.Option(
-                "--concurrency", "-j", min=1, max=32, help="Maximum concurrent operations."
+                "--concurrency",
+                "-j",
+                min=1,
+                max=32,
+                help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
     ) -> None:
@@ -382,7 +394,11 @@ def _create_app() -> typer.Typer:
         concurrency: Annotated[
             int | None,
             typer.Option(
-                "--concurrency", "-j", min=1, max=32, help="Maximum concurrent operations."
+                "--concurrency",
+                "-j",
+                min=1,
+                max=32,
+                help="Maximum concurrent operations. Defaults to media.concurrency.",
             ),
         ] = None,
     ) -> None:

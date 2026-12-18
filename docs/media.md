@@ -4,6 +4,18 @@ Local media inspection and FFmpeg processing. FFmpeg and FFprobe are optional
 external tools and are never installed automatically; check availability with
 `heybe tools doctor`. Missing tools exit with code `3` and an install hint.
 
+## Defaults
+
+| Parameter | Default |
+| --- | --- |
+| `--output`, `-o` | none (writes beside the input file) |
+| `--overwrite` | `false` |
+| `--concurrency`, `-j N` | `media.concurrency` from config (`2`) |
+| `--dry-run`, `--json` | `false` |
+| `compress --preset`, `-p` | `balanced` |
+| `thumbnail --at` | `00:00:01` |
+| `subtitles extract --format`, `-f` | `srt` |
+
 ## `media info`
 
 ```bash

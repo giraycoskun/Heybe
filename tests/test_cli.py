@@ -48,6 +48,21 @@ def test_root_help_lists_global_options_and_groups(invoke):
         assert group in help_text
 
 
+def test_cli_help_shows_parameter_defaults(invoke):
+    cases = [
+        (["dev", "secret", "--help"], "[default: 32]"),
+        (["media", "convert", "--help"], "Defaults to media.concurrency."),
+        (["music", "create", "--help"], "Defaults to music.library."),
+        (["scripts", "add", "--help"], "Defaults to scripts.default_timeout."),
+        (["jobs", "logs", "--help"], "Defaults to latest."),
+    ]
+    for args, expected in cases:
+        result = invoke(args)
+        assert result.exit_code == 0, result.stderr
+        normalized = " ".join(strip_ansi(result.stdout).replace("│", " ").split())
+        assert expected in normalized
+
+
 def test_no_arguments_without_tty_shows_help(invoke):
     result = invoke([])
     assert result.exit_code == 0
