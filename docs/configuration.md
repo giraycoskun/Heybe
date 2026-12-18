@@ -38,6 +38,8 @@ concurrency = 2
 library = "~/Music"
 # cookie_file = "~/cookies.txt"
 concurrency = 2
+# device_path = "/Volumes/OpenSwim"
+device_folder = "Heybe"
 
 [notify]
 discord_timeout = 10.0
@@ -67,6 +69,8 @@ default_timeout = 300
 | `music.library` | `~/Music` | `HEYBE_MUSIC_LIBRARY` |
 | `music.cookie_file` | unset | `HEYBE_MUSIC_COOKIE_FILE` |
 | `music.concurrency` | `2` (1–32) | `HEYBE_MUSIC_CONCURRENCY` |
+| `music.device_path` | unset | `HEYBE_MUSIC_DEVICE_PATH` |
+| `music.device_folder` | `Heybe` | `HEYBE_MUSIC_DEVICE_FOLDER` |
 | `notify.discord_timeout` | `10.0` (seconds) | `HEYBE_NOTIFY_DISCORD_TIMEOUT` |
 | `notify.ntfy_server` | `https://ntfy.sh` | `HEYBE_NOTIFY_NTFY_SERVER` |
 | `notify.ntfy_topic` | unset | `HEYBE_NOTIFY_NTFY_TOPIC` |
@@ -108,6 +112,8 @@ heybe config show                     # effective config as TOML
 heybe config show --json              # effective config as JSON
 heybe config set music.library ~/Music
 heybe config set music.concurrency 3
+heybe config set music.device_path /Volumes/OpenSwim
+heybe config set music.device_folder Heybe
 heybe config set files.concurrency 4
 heybe config set notify.ntfy_server https://ntfy.example.com
 heybe config set notify.ntfy_topic heybe-alerts
@@ -119,6 +125,7 @@ heybe config set tools.spotdl /usr/local/bin/spotdl
 heybe config set media.concurrency 4
 heybe config set music.library ~/Music --dry-run
 heybe config unset music.cookie_file
+heybe config unset music.device_path
 heybe config unset tools.spotdl
 heybe config validate                 # validate config.toml
 heybe config path                     # config file path

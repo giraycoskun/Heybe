@@ -95,7 +95,9 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
   success, preventing partial outputs and accidental overwrites.
 - Music library sync delegates playlist state to spotDL `.spotdl` files and
   runs spotDL inside each playlist folder with a fixed output template so
-  downloads, removals, and renames stay within that folder.
+  downloads, removals, and renames stay within that folder. `music sync-device`
+  mirrors those playlist folders into a managed folder on a mounted MP3-mode
+  device with atomic file replacement and optional stale-file pruning.
 - Heavy or optional libraries (`httpx`, `psutil`, `textual`, Rich renderers)
   are imported lazily where practical. The TUI metadata collector only reads
   the Typer tree; Textual itself loads when `heybe` or `heybe tui` opens the

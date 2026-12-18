@@ -101,7 +101,7 @@ Add `--notify` to these long-running commands to send an ntfy notification when
 the task finishes:
 
 - `media convert`, `media compress`, `media thumbnail`, `media subtitles extract`
-- `music create`, `music sync`, `music sync-all`
+- `music create`, `music sync`, `music sync-all`, `music sync-device`
 - `scripts run`
 - `jobs run`
 - `files largest`, `files duplicates`, `files checksum`

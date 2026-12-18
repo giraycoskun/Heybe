@@ -635,6 +635,7 @@ def test_long_running_commands_expose_notify_flag(invoke):
         ["music", "create", "--help"],
         ["music", "sync", "--help"],
         ["music", "sync-all", "--help"],
+        ["music", "sync-device", "--help"],
         ["scripts", "run", "--help"],
         ["jobs", "run", "--help"],
         ["files", "largest", "--help"],

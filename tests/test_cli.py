@@ -53,6 +53,7 @@ def test_cli_help_shows_parameter_defaults(invoke):
         (["dev", "secret", "--help"], "[default: 32]"),
         (["media", "convert", "--help"], "Defaults to media.concurrency."),
         (["music", "create", "--help"], "Defaults to music.library."),
+        (["music", "sync-device", "--help"], "Defaults to music.device_path."),
         (["scripts", "add", "--help"], "Defaults to scripts.default_timeout."),
         (["jobs", "logs", "--help"], "Defaults to latest."),
     ]

@@ -15,8 +15,12 @@ concurrency = 2
 library = "~/Music"
 # Optional cookies.txt exported from https://music.youtube.com for spotDL.
 # cookie_file = "~/cookies.txt"
-# Number of playlist folders synced concurrently by `music sync-all`.
+# Concurrent workers for `music sync-all` and `music sync-device`.
 concurrency = 2
+# Optional mounted storage root for Shokz/MP3-mode device sync.
+# device_path = "/Volumes/OpenSwim"
+# Managed folder inside music.device_path used by `music sync-device`.
+device_folder = "Heybe"
 
 [notify]
 # HTTP timeout in seconds for Discord webhook requests.

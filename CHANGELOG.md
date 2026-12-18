@@ -13,8 +13,9 @@ All notable changes to Heybe are documented in this file.
 - TUI now uses separate input fields for each command parameter and checkboxes
   for boolean flags, with live preview and keyboard focus navigation for
   required, repeatable, and multi-value arguments.
-- Progress bars now cover long-running commands: music create, sync, and
-  sync-all; scripts run; jobs run; files largest, duplicates, and checksum.
+- Progress bars now cover long-running commands: music create, sync, sync-all,
+  and sync-device; scripts run; jobs run; files largest, duplicates, and
+  checksum.
   Bars support deferred totals, indeterminate tasks, and byte/speed display,
   stream output above the bar, and clear when finished. JSON, quiet, dry-run,
   no-color, and non-TTY runs suppress progress.
@@ -32,6 +33,22 @@ All notable changes to Heybe are documented in this file.
 - `AGENTS.md` and contributor docs now require future modules and integrations
   to use bounded concurrency via `run_bounded_batch` for independent work,
   preserve order, and serialize shared-target or dependent operations.
+- `music sync-device` mirrors spotDL playlist folders to a mounted Shokz
+  MP3-mode headset or other MP3 player. `music.device_path` /
+  `HEYBE_MUSIC_DEVICE_PATH` and `music.device_folder` /
+  `HEYBE_MUSIC_DEVICE_FOLDER` configure the mount root and managed destination
+  folder (`Heybe` by default). Audio files are copied incrementally with
+  bounded concurrency and atomic replacements, `--device` / `--device-folder`
+  override configuration, `--delete` prunes stale audio and empty folders only
+  inside the managed folder, and `--dry-run`, `--json`, `--notify`, progress
+  output, and sanitized per-file errors are supported. Destination matching
+  follows target filesystem case/Unicode behavior and reports file or folder
+  collisions, symlinked targets or path components are refused, a hidden
+  metadata cache avoids rereading coarse-timestamp files while same-size
+  content changes are still detected, cancellation is checked through copies,
+  folder creation, and pruning, empty playlist folders are previewed as
+  `mkdir`, root-level `.spotdl` files are rejected, and `--delete` refuses
+  incomplete discovery or an empty playlist set.
 - Notifications now support ntfy through `notify.ntfy_server`,
   `notify.ntfy_topic`, and `notify.ntfy_timeout` (with `HEYBE_NOTIFY_NTFY_*`
   overrides), the `notify ntfy MESSAGE [--title TITLE]` command, redacted

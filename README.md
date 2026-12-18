@@ -61,7 +61,7 @@ heybe jobs validate
 | [Getting started](https://giraycoskun.github.io/Heybe/getting-started/) | Installation, first run, global options, completion |
 | [Developer utilities](https://giraycoskun.github.io/Heybe/dev/) | Secrets, UUIDs, timestamps, JSON formatting, base64 |
 | [Media](https://giraycoskun.github.io/Heybe/media/) | FFprobe info, conversion, compression, thumbnails, subtitles |
-| [Music library](https://giraycoskun.github.io/Heybe/music/) | spotDL playlist folders, cookies, and library sync |
+| [Music library](https://giraycoskun.github.io/Heybe/music/) | spotDL playlist folders, cookies, library and Shokz/MP3-device sync |
 | [Filesystem](https://giraycoskun.github.io/Heybe/files/) | Largest files, duplicates, streaming checksums |
 | [System](https://giraycoskun.github.io/Heybe/system/) | Disk usage, memory, combined system report |
 | [Notifications](https://giraycoskun.github.io/Heybe/notify/) | Discord and ntfy delivery, task completion alerts, provider status |

@@ -15,6 +15,12 @@
 | ntfy topic not configured | Set `notify.ntfy_topic` with `heybe config set notify.ntfy_topic TOPIC` or export `HEYBE_NOTIFY_NTFY_TOPIC`; check `heybe notify providers`. |
 | ntfy server rejected | Use an `http://` or `https://` base URL without credentials, query strings, or fragments in `notify.ntfy_server` / `HEYBE_NOTIFY_NTFY_SERVER`. |
 | `--notify` ended with a warning | The task completed but the ntfy request failed; the original task exit code is preserved. Check the server, topic, and network, or run `heybe notify ntfy "test"` to diagnose. |
+| Music device path does not exist | Connect the Shokz/MP3 device in MP3 mode and check its mount path. Update `music.device_path` or pass `--device PATH`; sync never creates a missing mount root. |
+| Device sync folder overlaps library | Choose a mount root outside the music library or change `music.device_folder` / `--device-folder`. |
+| `--delete` refuses to prune the device folder | No `.spotdl` playlist folders were found or the library scan was incomplete. Check `music.library`, permissions, symlinked library directories, and root-level `.spotdl` files before retrying. |
+| Device sync symlink error | Replace symlinks inside the managed device folder with real folders/files. Use real playlist folders in the music library; symlinked source audio files are skipped. |
+| Device sync permission error | Ensure playlist folders are readable/executable and the managed device folder is writable/executable. Unreadable metadata during discovery is reported as a scan failure; `--delete` refuses incomplete scans. |
+| Device sync rereads unchanged files | Make sure the managed device folder allows writing the hidden `.heybe-sync-cache.json` cache. A missing, corrupt, or read-only cache only reduces performance; delete the cache file to rebuild it. |
 | Could not detect shell for completion | Set `HEYBE_SHELL=bash` or `HEYBE_SHELL=zsh` before running `--show-completion` or `--install-completion`. |
 | `Scheduling is not supported on platform` | Only Linux (systemd) and macOS (launchd) are supported; `HEYBE_SCHEDULER_BACKEND` is intended for testing. |
 | `systemctl` fails with user bus error | No user systemd manager in this environment (some containers/WSL). Run in a normal user session. |

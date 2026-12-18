@@ -14,6 +14,7 @@ from heybe.core.typer_utils import (
     task_notification,
 )
 from heybe.integrations.spotdl import SpotDLAdapter
+from heybe.modules.music.device import DeviceSyncReport, sync_device
 from heybe.modules.music.service import (
     SyncReport,
     create_playlist,
@@ -88,6 +89,67 @@ def _emit_report(runtime: Any, report: SyncReport) -> None:
                 f"Playlist '{result.playlist}' failed: {result.error}",
                 hint=result.hint,
             )
+    if report.exit_code != 0:
+        raise typer.Exit(report.exit_code)
+
+
+def _emit_device_report(runtime: Any, report: DeviceSyncReport) -> None:
+    if runtime.json_output:
+        runtime.output.emit_json(report.to_dict())
+        if report.failed:
+            runtime.output.error(
+                f"{report.failed} of {len(report.results)} device file operation(s) failed."
+            )
+        if report.exit_code != 0:
+            raise typer.Exit(report.exit_code)
+        return
+
+    if report.count == 0 and not report.results:
+        runtime.output.line(f"No .spotdl sync files found in {report.library}.")
+        return
+
+    for result in report.results:
+        if not result.ok:
+            runtime.output.error(
+                result.error or f"Device sync failed for {result.relative_path}",
+                hint=result.hint,
+            )
+
+    if report.dry_run:
+        for result in report.results:
+            if not result.ok or result.action == "skip":
+                continue
+            if result.action == "delete":
+                runtime.output.line(f"[dry-run] Would delete {result.relative_path}")
+            elif result.action == "mkdir":
+                runtime.output.line(
+                    f"[dry-run] Would create folder {result.relative_path} -> {result.destination}"
+                )
+            else:
+                runtime.output.line(
+                    f"[dry-run] Would {result.action} {result.relative_path} "
+                    f"-> {result.destination}"
+                )
+        runtime.output.line(
+            f"[dry-run] {report.count} playlist(s) at {report.target}: "
+            f"{report.copied} to copy, {report.updated} to update, "
+            f"{report.skipped} unchanged, {report.deleted} to delete, "
+            f"{report.folders_created} folder(s) to create."
+        )
+    elif not report.failed:
+        if report.copied or report.updated or report.deleted or report.folders_created:
+            runtime.output.success(
+                f"Synced {report.count} playlist(s) to {report.target}: "
+                f"{report.copied} copied, {report.updated} updated, "
+                f"{report.skipped} skipped, {report.deleted} deleted, "
+                f"{report.folders_created} folder(s) created."
+            )
+        else:
+            runtime.output.success(
+                f"Device is up to date: {report.count} playlist(s), "
+                f"{report.skipped} file(s) at {report.target}."
+            )
+
     if report.exit_code != 0:
         raise typer.Exit(report.exit_code)
 
@@ -267,6 +329,87 @@ def _create_app() -> typer.Typer:
 
             report = execute_action(runtime, action)
             _emit_report(runtime, report)
+
+    @app.command("sync-device")
+    def music_sync_device(
+        ctx: typer.Context,
+        library: Annotated[
+            Path | None,
+            typer.Option(
+                "--library",
+                metavar="PATH",
+                help="Music library folder. Defaults to music.library.",
+            ),
+        ] = None,
+        device: Annotated[
+            Path | None,
+            typer.Option(
+                "--device",
+                metavar="PATH",
+                help="Mounted MP3-mode device storage folder. Defaults to music.device_path.",
+            ),
+        ] = None,
+        device_folder: Annotated[
+            str | None,
+            typer.Option(
+                "--device-folder",
+                metavar="NAME",
+                help="Managed folder on the device. Defaults to music.device_folder.",
+            ),
+        ] = None,
+        delete: Annotated[
+            bool,
+            typer.Option(
+                "--delete",
+                help="Remove stale audio files and empty folders in the managed device folder.",
+            ),
+        ] = False,
+        concurrency: Annotated[
+            int | None,
+            typer.Option(
+                "--concurrency",
+                "-j",
+                min=1,
+                max=32,
+                help="Maximum concurrent device file copies. Defaults to music.concurrency.",
+            ),
+        ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
+    ) -> None:
+        """Mirror spotDL playlist folders to a mounted Shokz/MP3-mode device."""
+
+        runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="music sync-device"):
+
+            def action() -> DeviceSyncReport:
+                resolved_concurrency = (
+                    concurrency if concurrency is not None else runtime.config.music.concurrency
+                )
+                resolved_device = device if device is not None else runtime.config.music.device_path
+                resolved_folder = (
+                    device_folder
+                    if device_folder is not None
+                    else runtime.config.music.device_folder
+                )
+                with runtime.output.progress(
+                    "Syncing playlist folders to device", total=None, transient=True
+                ) as progress:
+                    return sync_device(
+                        library=_library_value(runtime, library),
+                        device_path=resolved_device,
+                        device_folder=resolved_folder,
+                        dry_run=runtime.dry_run,
+                        delete=delete,
+                        concurrency=resolved_concurrency,
+                        on_total=progress.set_total,
+                        on_complete=lambda _result: progress.advance(),
+                    )
+
+            report = execute_action(runtime, action)
+            _emit_device_report(runtime, report)
 
     return app
 

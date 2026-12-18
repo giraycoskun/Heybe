@@ -35,7 +35,7 @@ Each module has its own page with commands, options, examples, and JSON output.
 | --- | --- |
 | [Developer utilities](dev.md) | Secrets, UUIDs, timestamps, JSON formatting, base64 |
 | [Media](media.md) | FFprobe info, FFmpeg conversion, compression, thumbnails, subtitles |
-| [Music library](music.md) | spotDL playlist folders, YouTube Music cookies, library sync |
+| [Music library](music.md) | spotDL playlist folders, YouTube Music cookies, library and MP3-device sync |
 | [Filesystem](files.md) | Largest files, duplicate detection, streaming checksums |
 | [System](system.md) | Disk usage, memory, combined machine report |
 | [Notifications](notify.md) | Discord and ntfy delivery, completion alerts, provider status |

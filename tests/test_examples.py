@@ -27,6 +27,7 @@ def test_example_config_is_valid():
     assert config.files.concurrency >= 1
     assert config.music.library == "~/Music"
     assert config.music.concurrency >= 1
+    assert config.music.device_folder == "Heybe"
     assert config.notify.ntfy_server.startswith("https://")
     assert config.notify.ntfy_timeout > 0
 

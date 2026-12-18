@@ -30,6 +30,8 @@ class MusicSettings(BaseModel):
     library: str = "~/Music"
     cookie_file: str | None = None
     concurrency: int = Field(default=2, ge=1, le=32)
+    device_path: str | None = None
+    device_folder: str = "Heybe"
 
     @field_validator("library")
     @classmethod
@@ -51,6 +53,37 @@ class MusicSettings(BaseModel):
             return None
         if "\x00" in cleaned:
             raise ValueError("Cookie file path must not contain null bytes.")
+        return cleaned
+
+    @field_validator("device_path")
+    @classmethod
+    def _validate_device_path(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if "\x00" in cleaned:
+            raise ValueError("Music device path must not contain null bytes.")
+        return cleaned
+
+    @field_validator("device_folder")
+    @classmethod
+    def _validate_device_folder(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Device folder name must not be empty.")
+        if len(cleaned) > 120:
+            raise ValueError("Device folder name must be 120 characters or fewer.")
+        if cleaned in {".", ".."} or cleaned.startswith("."):
+            raise ValueError("Device folder name must not start with a dot or be '.' or '..'.")
+        if any(char in cleaned for char in ("/", "\\")) or any(
+            ord(char) < 32 or ord(char) == 127 for char in cleaned
+        ):
+            raise ValueError(
+                "Device folder name must be a single folder name without path separators or "
+                "control characters."
+            )
         return cleaned
 
 
@@ -138,6 +171,8 @@ _ENV_OVERRIDES: dict[str, tuple[tuple[str, ...], str]] = {
     "HEYBE_MUSIC_LIBRARY": (("music", "library"), "str"),
     "HEYBE_MUSIC_COOKIE_FILE": (("music", "cookie_file"), "str"),
     "HEYBE_MUSIC_CONCURRENCY": (("music", "concurrency"), "int"),
+    "HEYBE_MUSIC_DEVICE_PATH": (("music", "device_path"), "str"),
+    "HEYBE_MUSIC_DEVICE_FOLDER": (("music", "device_folder"), "str"),
     "HEYBE_NOTIFY_DISCORD_TIMEOUT": (("notify", "discord_timeout"), "float"),
     "HEYBE_NOTIFY_NTFY_SERVER": (("notify", "ntfy_server"), "str"),
     "HEYBE_NOTIFY_NTFY_TOPIC": (("notify", "ntfy_topic"), "str"),
@@ -169,8 +204,12 @@ concurrency = 2
 library = "~/Music"
 # Optional cookies.txt exported from https://music.youtube.com for spotDL.
 # cookie_file = "~/cookies.txt"
-# Number of playlist folders synced concurrently by `music sync-all`.
+# Concurrent workers for `music sync-all` and `music sync-device`.
 concurrency = 2
+# Optional mounted storage root for Shokz/MP3-mode device sync.
+# device_path = "/Volumes/OpenSwim"
+# Managed folder inside music.device_path used by `music sync-device`.
+device_folder = "Heybe"
 
 [notify]
 # HTTP timeout in seconds for Discord webhook requests.

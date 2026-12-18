@@ -79,6 +79,8 @@ def test_missing_config_returns_defaults(tmp_path):
     assert config.music.library == "~/Music"
     assert config.music.cookie_file is None
     assert config.music.concurrency == 2
+    assert config.music.device_path is None
+    assert config.music.device_folder == "Heybe"
     assert config.notify.discord_timeout == 10.0
     assert config.notify.ntfy_server == "https://ntfy.sh"
     assert config.notify.ntfy_topic is None
@@ -91,6 +93,7 @@ def test_toml_and_env_overrides(tmp_path):
         "[media]\nconcurrency = 3\n"
         "[files]\nconcurrency = 3\n"
         "[music]\nlibrary = '/from/toml/library'\ncookie_file = '/from/toml/cookies.txt'\nconcurrency = 3\n"
+        "device_path = '/device/from/toml'\ndevice_folder = 'Music'\n"
         "[notify]\ndiscord_timeout = 5.0\nntfy_server = 'https://ntfy.example.com'\n"
         "ntfy_topic = 'toml-topic'\nntfy_timeout = 4.0\n"
         "[tools]\nffmpeg = '/from/toml'\n",
@@ -102,6 +105,8 @@ def test_toml_and_env_overrides(tmp_path):
     assert config.music.library == "/from/toml/library"
     assert config.music.cookie_file == "/from/toml/cookies.txt"
     assert config.music.concurrency == 3
+    assert config.music.device_path == "/device/from/toml"
+    assert config.music.device_folder == "Music"
     assert config.notify.discord_timeout == 5.0
     assert config.notify.ntfy_server == "https://ntfy.example.com"
     assert config.notify.ntfy_topic == "toml-topic"
@@ -116,6 +121,8 @@ def test_toml_and_env_overrides(tmp_path):
             "HEYBE_MUSIC_LIBRARY": "/from/env/library",
             "HEYBE_MUSIC_COOKIE_FILE": "/from/env/cookies.txt",
             "HEYBE_MUSIC_CONCURRENCY": "4",
+            "HEYBE_MUSIC_DEVICE_PATH": "/device/from/env",
+            "HEYBE_MUSIC_DEVICE_FOLDER": "EnvMusic",
             "HEYBE_NOTIFY_DISCORD_TIMEOUT": "2.5",
             "HEYBE_NOTIFY_NTFY_SERVER": "https://ntfy.env.example",
             "HEYBE_NOTIFY_NTFY_TOPIC": "env-topic",
@@ -129,6 +136,8 @@ def test_toml_and_env_overrides(tmp_path):
     assert config.music.library == "/from/env/library"
     assert config.music.cookie_file == "/from/env/cookies.txt"
     assert config.music.concurrency == 4
+    assert config.music.device_path == "/device/from/env"
+    assert config.music.device_folder == "EnvMusic"
     assert config.notify.discord_timeout == 2.5
     assert config.notify.ntfy_server == "https://ntfy.env.example"
     assert config.notify.ntfy_topic == "env-topic"
@@ -163,6 +172,12 @@ def test_invalid_config_reports_errors(tmp_path):
     with pytest.raises(ConfigurationError) as exc_info:
         load_config(path, env={"HEYBE_MUSIC_CONCURRENCY": "abc"})
     assert "HEYBE_MUSIC_CONCURRENCY" in exc_info.value.message
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={"HEYBE_MUSIC_DEVICE_FOLDER": "bad/name"})
+    assert "music.device_folder" in exc_info.value.message
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={"HEYBE_MUSIC_DEVICE_FOLDER": "x" * 121})
+    assert "music.device_folder" in exc_info.value.message
 
     path.write_text("[notify]\nntfy_server = 'ftp://ntfy.example.com'\n", encoding="utf-8")
     with pytest.raises(ConfigurationError) as exc_info:
@@ -218,6 +233,7 @@ def test_config_to_toml_roundtrip():
     assert parsed["files"]["concurrency"] == 2
     assert parsed["music"]["library"] == "~/Music"
     assert parsed["music"]["concurrency"] == 2
+    assert parsed["music"]["device_folder"] == "Heybe"
     assert parsed["notify"]["ntfy_server"] == "https://ntfy.sh"
     assert parsed["notify"]["ntfy_timeout"] == 10.0
     assert parsed["jobs"]["log_max_bytes"] == 1_048_576
@@ -274,6 +290,7 @@ def test_config_commands_lifecycle(invoke, xdg_env, tmp_path, app_paths):
     assert payload["media"]["concurrency"] == 2
     assert payload["files"]["concurrency"] == 2
     assert payload["music"]["concurrency"] == 2
+    assert payload["music"]["device_folder"] == "Heybe"
     assert payload["notify"]["ntfy_server"] == "https://ntfy.sh"
 
     show_toml = invoke(["config", "show"])
@@ -597,6 +614,24 @@ def test_config_set_custom_config_path(invoke, tmp_path):
     assert result.exit_code == 0, result.stderr
     raw = tomllib.loads(custom.read_text(encoding="utf-8"))
     assert raw["music"]["library"] == "/custom/music"
+
+
+def test_config_set_music_device_settings(invoke, app_paths, tmp_path):
+    device = tmp_path / "Shokz"
+    result = invoke(["config", "set", "music.device_path", str(device)])
+    assert result.exit_code == 0, result.stderr
+    folder_result = invoke(["config", "set", "music.device_folder", "Music"])
+    assert folder_result.exit_code == 0, folder_result.stderr
+    raw = tomllib.loads(app_paths.config_file.read_text(encoding="utf-8"))
+    assert raw["music"]["device_path"] == str(device)
+    assert raw["music"]["device_folder"] == "Music"
+
+    invalid = invoke(["config", "set", "music.device_folder", "../escape"])
+    assert invalid.exit_code == 2
+    assert "music.device_folder" in invalid.stderr
+    invalid_path = invoke(["config", "set", "music.device_path", "bad\x00path"])
+    assert invalid_path.exit_code == 2
+    assert "music.device_path" in invalid_path.stderr
 
 
 def test_examples_config_is_valid():
