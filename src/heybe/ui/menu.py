@@ -1,55 +1,13 @@
-"""Interactive Questionary menu built from the registered Typer command tree."""
+"""Command metadata helpers for the interactive TUI."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any
 
 from typer.main import get_command
 
 from heybe.core.registry import module_specs
-
-
-class MenuIO(Protocol):
-    def select(
-        self,
-        message: str,
-        choices: Sequence[tuple[str, str]],
-        *,
-        default: str | None = None,
-    ) -> str | None: ...
-
-    def text(self, message: str, default: str = "") -> str | None: ...
-
-
-class QuestionaryMenuIO:
-    """Default interactive IO implemented with Questionary."""
-
-    def select(
-        self,
-        message: str,
-        choices: Sequence[tuple[str, str]],
-        *,
-        default: str | None = None,
-    ) -> str | None:
-        import questionary
-        from questionary import Choice
-
-        question = questionary.select(
-            message,
-            choices=[Choice(title=label, value=value) for label, value in choices],
-            default=default,
-            use_search_filter=True,
-        )
-        answer = question.ask()
-        return str(answer) if answer is not None else None
-
-    def text(self, message: str, default: str = "") -> str | None:
-        import questionary
-
-        answer = questionary.text(message, default=default).ask()
-        return str(answer) if answer is not None else None
 
 
 @dataclass(frozen=True)
@@ -84,6 +42,10 @@ class MenuCommand:
     path: tuple[str, ...]
     summary: str
     params: tuple[MenuParam, ...]
+
+    @property
+    def full_path(self) -> tuple[str, ...]:
+        return (self.group, *self.path)
 
 
 def _first_line(value: str | None) -> str:
@@ -172,84 +134,3 @@ def collect_commands(root_app: Any) -> dict[str, list[MenuCommand]]:
             continue
         collected[spec.name] = _walk_group(spec.name, group_command)
     return collected
-
-
-def group_choices() -> list[tuple[str, str]]:
-    """Return (label, value) choices for top-level command groups."""
-
-    specs = module_specs()
-    choices: list[tuple[str, str]] = []
-    for spec in specs:
-        choices.append((f"{spec.name:<10} {spec.summary}", spec.name))
-    return choices
-
-
-def format_arguments(command: MenuCommand, values: dict[str, str]) -> list[str]:
-    argv = list(command.path)
-    for param in command.params:
-        if param.name not in values:
-            continue
-        value = values[param.name]
-        if param.is_option:
-            if param.is_flag:
-                if value.lower() in {"1", "true", "yes", "y", "on"}:
-                    argv.append(param.primary_flag)
-            else:
-                argv.extend([param.primary_flag, value])
-        else:
-            argv.append(value)
-    return argv
-
-
-def choose_command(
-    root_app: Any,
-    menu_io: MenuIO | None = None,
-) -> list[str] | None:
-    """Interactively select a command group and command, prompting required params."""
-
-    io = menu_io or QuestionaryMenuIO()
-    tree = collect_commands(root_app)
-    available_groups = [(label, value) for label, value in group_choices() if value in tree]
-    if not available_groups:
-        return None
-    group = io.select(
-        "What would you like to do?",
-        [*available_groups, ("Exit", "__exit__")],
-    )
-    if group is None or group == "__exit__":
-        return None
-    commands = tree.get(group, [])
-    if not commands:
-        return None
-    command_choices: list[tuple[str, str]] = []
-    command_by_value: dict[str, MenuCommand] = {}
-    for command in commands:
-        path_label = " ".join(command.path)
-        label = f"{path_label:<28} {command.summary}".rstrip()
-        value = " ".join(command.path)
-        command_choices.append((label, value))
-        command_by_value[value] = command
-    selected = io.select(
-        f"Select a {group} command:",
-        [*command_choices, ("Exit", "__exit__")],
-    )
-    if selected is None or selected == "__exit__":
-        return None
-    command = command_by_value.get(selected)
-    if command is None:
-        return None
-
-    values: dict[str, str] = {}
-    for param in command.params:
-        if not param.required or param.is_flag:
-            continue
-        prompt = param.display_name
-        if param.help_text:
-            prompt = f"{prompt} — {param.help_text}"
-        answer = io.text(prompt, "")
-        while answer is None or answer == "":
-            if answer is None:
-                return None
-            answer = io.text(f"{prompt} (required)", "")
-        values[param.name] = answer
-    return [command.group, *format_arguments(command, values)]

@@ -24,8 +24,8 @@ dependencies = [
     "httpx>=0.28.1",
     "psutil>=7.0.0",
     "pydantic>=2.11.0",
-    "questionary>=2.1.1",
     "rich>=14.0.0",
+    "textual>=8.2.0",
     "typer>=0.16.0",
 ]
 

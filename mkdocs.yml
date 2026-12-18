@@ -86,9 +86,11 @@ nav:
       - Custom scripts: scripts.md
       - Scheduled jobs: jobs.md
       - External tools: tools.md
+      - Terminal UI: tui.md
       - Configuration: configuration.md
   - Development:
       - Architecture: architecture.md
       - Adding a command: adding-a-command.md
       - Contributing: development.md
+      - Next release notes: release-notes/0.2.0.md
   - Troubleshooting: troubleshooting.md

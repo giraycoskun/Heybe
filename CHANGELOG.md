@@ -2,6 +2,31 @@
 
 All notable changes to Heybe are documented in this file.
 
+## [Unreleased]
+
+Planned version: `0.2.0`. Draft release notes are in
+[`docs/release-notes/0.2.0.md`](docs/release-notes/0.2.0.md).
+
+### Added
+
+- Full-screen Textual terminal UI opened by `heybe` in an interactive terminal
+  or explicitly with `heybe tui`, built dynamically from the registered Typer
+  command tree with searchable commands, synopses, parameters, required
+  argument placeholders, shell-style argument input, live command preview, and
+  dispatch through the normal CLI after exit.
+- Kilim logo rendered as dim ASCII art behind the command detail pane.
+- Dedicated [Terminal UI](docs/tui.md) documentation page and draft `0.2.0`
+  release notes.
+
+### Changed
+
+- Replaced the Questionary interactive menu and dependency with the Textual
+  TUI and `textual>=8.2.0`, loaded lazily when the UI launches.
+- Bare `heybe` keeps help and `--json` catalog behavior outside an interactive
+  terminal; explicit `heybe tui` rejects non-TTY sessions, `--no-input`, and
+  `--json` with exit code `2`.
+- Root JSON help now includes the `tui` command.
+
 ## [0.1.1] - 2026-12-18
 
 ### Added

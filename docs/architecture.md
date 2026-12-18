@@ -15,11 +15,11 @@ src/heybe/
   integrations/       # FFmpeg, FFprobe, spotDL, Discord adapters
   scheduler/          # cron subset, systemd and launchd backends
   storage/            # TOML writer, SQLite history
-  ui/                 # Rich output, formatting, Questionary menu
+  ui/                 # Rich output, ASCII logo, Textual TUI, metadata
 ```
 
 Each module exposes a Typer app from `create_app()` and is listed in
-`core/registry.py`. The CLI and interactive menu both read from the registered
+`core/registry.py`. The CLI and terminal UI both read from the registered
 command tree.
 
 ## Request flow
@@ -28,11 +28,14 @@ command tree.
    the registry.
 2. The root callback resolves global flags from CLI and environment
    (`HEYBE_JSON`, `HEYBE_DRY_RUN`, ...).
-3. Without a subcommand, an interactive terminal opens the menu; a non-TTY
-   prints help and exits; `--json` emits a command catalog.
-4. A `Runtime` object is stored on the Typer context without eagerly loading
+3. Without a subcommand, an interactive terminal opens the Textual UI; a
+   non-TTY prints help and exits; `--json` emits a command catalog.
+4. The TUI filters commands from the Typer tree and returns the selected path
+   and arguments. It exits, then dispatches those arguments through the normal
+   Typer app with the original global flags.
+5. A `Runtime` object is stored on the Typer context without eagerly loading
    config or touching the filesystem.
-5. Commands obtain the runtime, call business logic through
+6. Commands obtain the runtime, call business logic through
    `execute_action`, and render human or JSON output.
 
 `HeybeTyper` injects hidden copies of global options into subcommands so flags
@@ -78,8 +81,10 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
 - Music library sync delegates playlist state to spotDL `.spotdl` files and
   runs spotDL inside each playlist folder with a fixed output template so
   downloads, removals, and renames stay within that folder.
-- Heavy or optional libraries (`httpx`, `psutil`, `questionary`, Rich renderers)
-  are imported lazily where practical.
+- Heavy or optional libraries (`httpx`, `psutil`, `textual`, Rich renderers)
+  are imported lazily where practical. The TUI metadata collector only reads
+  the Typer tree; Textual itself loads when `heybe` or `heybe tui` opens the
+  TUI.
 
 To extend Heybe, see [Adding a command](adding-a-command.md) and
 [Contributing](development.md).

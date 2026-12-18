@@ -105,7 +105,7 @@ Add a `ModuleSpec` to `MODULES` in `src/heybe/core/registry.py`:
 )
 ```
 
-The CLI and interactive menu both pick it up automatically.
+The CLI and terminal UI both pick it up automatically.
 
 ### 4. Rules of thumb
 

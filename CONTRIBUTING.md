@@ -85,7 +85,9 @@ strongly typed modules and a predictable CLI experience.
 - For a new feature module or external tool adapter, follow
   [docs/adding-a-command.md](docs/adding-a-command.md).
 - Register new built-in groups in `src/heybe/core/registry.py`; the CLI and
-  interactive menu both use that metadata.
+  terminal UI both use that metadata.
+- Keep heavy dependencies such as Textual lazily imported outside the command
+  path that needs them.
 - Add a test file under `tests/` and update `README.md`, `CHANGELOG.md`, and
   relevant docs/examples.
 

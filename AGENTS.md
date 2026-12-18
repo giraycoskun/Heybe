@@ -6,8 +6,8 @@ Guidance for coding agents working in this repository.
 
 Heybe is a Python 3.13 Typer-based personal CLI toolkit. The package uses a
 `src/` layout with Hatchling packaging and uv for environment management.
-Modules are registered in `src/heybe/core/registry.py`; the interactive menu is
-built from the same Typer command tree as the CLI.
+Modules are registered in `src/heybe/core/registry.py`; the full-screen Textual
+terminal UI is built from the same Typer command tree as the CLI.
 
 ## Commands
 
@@ -43,7 +43,7 @@ to format.
   history, or configuration might contain credentials or webhook URLs.
 - Keep external tools optional; never auto-install them or run dependency checks
   at import/startup time. Lazily import heavy/optional libraries (for example
-  `httpx`, `psutil`, `questionary`, Rich renderers) where practical.
+  `httpx`, `psutil`, `textual`, Rich renderers) where practical.
 - Configuration follows CLI > environment > TOML > defaults precedence. Add new
   settings to `core/config.py`, env overrides there, and documentation/examples.
 - History is SQLite via `storage/history.py` with UTC timestamps. Logs are

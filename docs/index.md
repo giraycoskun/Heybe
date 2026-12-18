@@ -42,6 +42,7 @@ Each module has its own page with commands, options, examples, and JSON output.
 | [Custom scripts](scripts.md) | Script registration, environment references, execution |
 | [Scheduled jobs](jobs.md) | `jobs.toml`, native timers, history, logs, locking |
 | [External tools](tools.md) | FFmpeg, FFprobe, and spotDL discovery and versions |
+| [Terminal UI](tui.md) | Searchable command browser, argument preview, key bindings |
 | [Configuration](configuration.md) | XDG paths, settings, environment overrides, config commands |
 
 ## Quick start
@@ -49,7 +50,7 @@ Each module has its own page with commands, options, examples, and JSON output.
 ```bash
 uv tool install heybe
 
-heybe                       # interactive menu in a terminal
+heybe                       # full-screen terminal UI in a terminal
 heybe --help                # command overview
 heybe config init           # create ~/.config/heybe/config.toml
 heybe dev secret --bytes 32

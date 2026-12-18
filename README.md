@@ -41,7 +41,7 @@ automatically. Check them with `heybe tools doctor`.
 ## Quick start
 
 ```bash
-heybe                       # interactive menu in a terminal
+heybe                       # full-screen terminal UI
 heybe config init           # create ~/.config/heybe/config.toml
 heybe dev secret --bytes 32
 heybe --json system report
@@ -65,9 +65,11 @@ heybe jobs validate
 | [Custom scripts](https://giraycoskun.github.io/Heybe/scripts/) | Registration, environment references, execution |
 | [Scheduled jobs](https://giraycoskun.github.io/Heybe/jobs/) | `jobs.toml`, native timers, history, logs, locking |
 | [External tools](https://giraycoskun.github.io/Heybe/tools/) | FFmpeg, FFprobe, and spotDL discovery and versions |
+| [Terminal UI](https://giraycoskun.github.io/Heybe/tui/) | Searchable command browser, argument preview, key bindings |
 | [Configuration](https://giraycoskun.github.io/Heybe/configuration/) | XDG paths, settings, overrides, config commands |
 
 Project guides: [Architecture](https://giraycoskun.github.io/Heybe/architecture/),
+[Next release notes (draft)](https://giraycoskun.github.io/Heybe/release-notes/0.2.0/),
 [Adding a command](https://giraycoskun.github.io/Heybe/adding-a-command/),
 [Contributing](https://giraycoskun.github.io/Heybe/development/),
 [Troubleshooting](https://giraycoskun.github.io/Heybe/troubleshooting/), and

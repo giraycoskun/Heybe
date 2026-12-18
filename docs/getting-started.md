@@ -50,14 +50,15 @@ uv tool install --force .
 ## First run
 
 ```bash
-heybe                       # interactive menu in a terminal
+heybe                       # full-screen terminal UI in a terminal
 heybe --help                # command and option overview
 heybe config init          # create ~/.config/heybe/config.toml
 heybe config show          # show effective configuration
 ```
 
 Running `heybe` without a TTY prints help and exits. In JSON mode (`--json`) no
-interactive prompt or progress bar is started.
+interactive prompt, progress bar, or terminal UI is started. Use `heybe tui`
+to open the terminal UI explicitly; see [Terminal UI](tui.md).
 
 ## Global options
 
@@ -76,7 +77,7 @@ heybe dev secret --config /path/to/config.toml
 | `--quiet`, `-q` | Suppress informational output |
 | `--json` | Valid JSON on stdout, diagnostics on stderr |
 | `--no-color` | Disable ANSI colors |
-| `--no-input` | Never prompt or open menus |
+| `--no-input` | Never prompt or open the terminal UI |
 | `--dry-run` | Preview side effects |
 | `--config PATH` | Alternate `config.toml` |
 

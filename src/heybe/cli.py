@@ -17,9 +17,8 @@ from heybe.core.completion import (
 )
 from heybe.core.registry import module_specs
 from heybe.core.runtime import Runtime, resolve_flag
-from heybe.core.typer_utils import HeybeTyper
+from heybe.core.typer_utils import HeybeTyper, runtime_from_context
 from heybe.ui.console import is_interactive_terminal
-from heybe.ui.menu import choose_command
 
 TAGLINE = "A personal toolkit for everyday commands and automation."
 
@@ -68,7 +67,7 @@ def _install_completion_callback(value: bool) -> None:
 
 app = HeybeTyper(
     name="heybe",
-    help=f"{TAGLINE}\n\nRun `heybe` in a terminal to open the interactive menu.",
+    help=f"{TAGLINE}\n\nRun `heybe` in a terminal to open the full-screen terminal UI.",
     invoke_without_command=True,
     add_completion=False,
     rich_markup_mode="rich",
@@ -119,8 +118,36 @@ def _json_help_payload() -> dict[str, Any]:
         "name": "heybe",
         "version": __version__,
         "tagline": TAGLINE,
-        "commands": [{"name": spec.name, "summary": spec.summary} for spec in module_specs()],
+        "commands": [
+            {"name": "tui", "summary": "Open the full-screen terminal UI."},
+            *[{"name": spec.name, "summary": spec.summary} for spec in module_specs()],
+        ],
     }
+
+
+def _dispatch_selection(runtime: Runtime, selection: list[str]) -> None:
+    dispatch_args = [*_global_argv(runtime), *selection]
+    try:
+        app(args=dispatch_args)
+    except SystemExit as exc:
+        code = exc.code
+        if code is None:
+            code = 0
+        if not isinstance(code, int):
+            code = 1
+        raise typer.Exit(code) from None
+
+
+def _launch_tui(runtime: Runtime) -> None:
+    from heybe.ui.tui import run_tui
+
+    try:
+        selection = run_tui(app)
+    except KeyboardInterrupt:
+        runtime.output.error("Cancelled.")
+        raise typer.Exit(130) from None
+    if selection is not None:
+        _dispatch_selection(runtime, selection)
 
 
 @app.callback()
@@ -220,23 +247,7 @@ def main(
             **flags,
         )
         ctx.obj = runtime
-        try:
-            selection = choose_command(app)
-        except KeyboardInterrupt:
-            runtime.output.error("Cancelled.")
-            raise typer.Exit(130) from None
-        if selection is None:
-            return
-        dispatch_args = [*_global_argv(runtime), *selection]
-        try:
-            app(args=dispatch_args)
-        except SystemExit as exc:
-            code = exc.code
-            if code is None:
-                code = 0
-            if not isinstance(code, int):
-                code = 1
-            raise typer.Exit(code) from None
+        _launch_tui(runtime)
         return
 
     runtime = Runtime.create(
@@ -245,6 +256,32 @@ def main(
         **flags,
     )
     ctx.obj = runtime
+
+
+@app.command("tui")
+def tui_command(ctx: typer.Context) -> None:
+    """Open the full-screen terminal UI."""
+
+    runtime = runtime_from_context(ctx)
+    if runtime.no_input:
+        runtime.output.error(
+            "TUI cannot run with --no-input.",
+            hint="Run 'heybe tui' interactively without --no-input.",
+        )
+        raise typer.Exit(2)
+    if runtime.json_output:
+        runtime.output.error(
+            "TUI cannot run with --json.",
+            hint="Run 'heybe tui' without --json.",
+        )
+        raise typer.Exit(2)
+    if not is_interactive_terminal():
+        runtime.output.error(
+            "TUI requires an interactive terminal.",
+            hint="Open a terminal and run 'heybe tui'.",
+        )
+        raise typer.Exit(2)
+    _launch_tui(runtime)
 
 
 def _register_modules() -> None:

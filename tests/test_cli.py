@@ -33,6 +33,7 @@ def test_root_help_lists_global_options_and_groups(invoke):
     ):
         assert option in help_text
     for group in (
+        "tui",
         "dev",
         "media",
         "music",
@@ -63,6 +64,7 @@ def test_no_arguments_with_json_emits_machine_help(invoke):
     assert payload["version"] == __version__
     names = {entry["name"] for entry in payload["commands"]}
     assert {
+        "tui",
         "dev",
         "media",
         "music",

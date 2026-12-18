@@ -1,57 +1,31 @@
-"""Tests for interactive menu behavior and non-interactive safeguards."""
+"""Tests for interactive TUI behavior and non-interactive safeguards."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import asyncio
+import json
+
+from rich.text import Text
+from textual.content import Content
+from textual.widgets import Input, OptionList, Static
 
 from heybe.cli import app
-from heybe.ui.menu import (
-    MenuCommand,
-    MenuParam,
-    choose_command,
-    collect_commands,
-    format_arguments,
-    group_choices,
-)
+from heybe.core.registry import module_specs
+from heybe.ui import tui as tui_module
+from heybe.ui.ascii_logo import compose_logo_canvas, logo_ascii_text
+from heybe.ui.menu import collect_commands
+from heybe.ui.tui import DetailCanvas, HeybeTUI
 
 
-class FakeMenuIO:
-    def __init__(self, selects: list[str | None], texts: list[str | None] | None = None):
-        self.selects = list(selects)
-        self.texts = list(texts or [])
-        self.select_messages: list[str] = []
-        self.text_messages: list[str] = []
-
-    def select(
-        self,
-        message: str,
-        choices: Sequence[tuple[str, str]],
-        *,
-        default: str | None = None,
-    ) -> str | None:
-        self.select_messages.append(message)
-        assert any(value == "dummy" for _, value in choices) is False
-        return self.selects.pop(0)
-
-    def text(self, message: str, default: str = "") -> str | None:
-        self.text_messages.append(message)
-        return self.texts.pop(0)
+def _static_plain(widget: Static) -> str:
+    rendered = widget.render()
+    assert isinstance(rendered, (Text, Content))
+    return rendered.plain
 
 
 def test_collect_commands_shares_typer_tree_metadata():
     tree = collect_commands(app)
-    assert {value for _, value in group_choices()} == {
-        "dev",
-        "media",
-        "music",
-        "files",
-        "system",
-        "notify",
-        "scripts",
-        "jobs",
-        "tools",
-        "config",
-    }
+    assert set(tree) == {spec.name for spec in module_specs()}
     dev = {command.path: command for command in tree["dev"]}
     assert ("timestamp",) in dev
     assert ("base64",) in dev
@@ -64,83 +38,173 @@ def test_collect_commands_shares_typer_tree_metadata():
     assert "--stream" in required
 
 
-def test_choose_command_and_required_parameter_prompts():
-    io = FakeMenuIO(["dev", "timestamp"], [])
-    assert choose_command(app, io) == ["dev", "timestamp"]
-    assert io.select_messages == ["What would you like to do?", "Select a dev command:"]
+def test_ascii_logo_and_detail_canvas():
+    logo = logo_ascii_text()
+    assert logo.isascii()
+    assert {"%", "@", "."} <= set(logo)
+    assert len(logo.splitlines()) >= 12
 
-    io2 = FakeMenuIO(["media", "subtitles extract"], ["video.mov", "2"])
-    argv = choose_command(app, io2)
-    assert argv == ["media", "subtitles", "extract", "video.mov", "--stream", "2"]
-    assert any("INPUT" in message for message in io2.text_messages)
-    assert any("--stream" in message for message in io2.text_messages)
-
-    io3 = FakeMenuIO(["dev", "base64"], ["encode"])
-    assert choose_command(app, io3) == ["dev", "base64", "encode"]
+    canvas = compose_logo_canvas(Text("hello world"), width=72, height=26)
+    assert "hello world" in canvas.plain
+    assert "%" in canvas.plain
+    assert "@" in canvas.plain
 
 
-def test_choose_command_cancellation_and_reprompt():
-    assert choose_command(app, FakeMenuIO(["__exit__"])) is None
-    assert choose_command(app, FakeMenuIO([None])) is None
-    assert choose_command(app, FakeMenuIO(["dev", "__exit__"])) is None
-    io = FakeMenuIO(["dev", "secret"], [])
-    assert choose_command(app, io) == ["dev", "secret"]
+def test_tui_searches_navigates_and_previews_arguments():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            assert len(tui.commands) >= 40
+            assert len(tui.visible_commands) == len(tui.commands)
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("dev", "secret")
+            options = tui.query_one("#command-list", OptionList)
+            assert options.option_count == len(tui.commands)
+            assert tui.focused is options
 
-    io2 = FakeMenuIO(["dev", "base64"], ["", "encode"])
-    assert choose_command(app, io2) == ["dev", "base64", "encode"]
-    assert any("required" in message for message in io2.text_messages)
+            canvas = tui.query_one("#command-detail", DetailCanvas)
+            rendered = canvas.render().plain
+            assert "%" in rendered and "@" in rendered
+            assert "dev / secret" in rendered
 
-    io3 = FakeMenuIO(["dev", "base64"], [None])
-    assert choose_command(app, io3) is None
+            await pilot.press("down")
+            await pilot.pause()
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("dev", "uuid")
+
+            await pilot.press("ctrl+f")
+            await pilot.pause()
+            search = tui.query_one("#search", Input)
+            assert tui.focused is search
+            await pilot.press(*list("extract"))
+            await pilot.pause()
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("media", "subtitles", "extract")
+
+            arg_input = tui.query_one("#arg-input", Input)
+            assert "INPUT" in arg_input.placeholder
+            assert "--stream" in arg_input.placeholder
+
+            await pilot.press("enter")
+            await pilot.pause()
+            assert tui.focused is not None
+            assert tui.focused.id == "command-list"
+            await pilot.press("enter")
+            await pilot.pause()
+            assert tui.focused is arg_input
+
+            arg_input.value = "video.mov --stream 2"
+            await pilot.pause()
+            preview = _static_plain(tui.query_one("#command-preview", Static))
+            assert "heybe media subtitles extract video.mov --stream 2" in preview
+
+            arg_input.value = '"unclosed'
+            await pilot.pause()
+            tui.action_run_selected()
+            await pilot.pause()
+            error_preview = _static_plain(tui.query_one("#command-preview", Static))
+            assert "Invalid arguments" in error_preview
+
+        return tui.return_value
+
+    assert asyncio.run(scenario()) is None
 
 
-def test_format_arguments_handles_options_and_flags():
-    command = MenuCommand(
-        group="dev",
-        path=("secret",),
-        summary="secret",
-        params=(
-            MenuParam("bytes_count", ("--bytes", "-b"), False, False, True, "bytes", None),
-            MenuParam("flag", ("--flag",), False, True, True, None, None),
-            MenuParam("name", ("name",), True, False, False, None, "NAME"),
-        ),
-    )
-    argv = format_arguments(
-        command,
-        {"bytes_count": "16", "flag": "true", "name": "value"},
-    )
-    assert argv == ["secret", "--bytes", "16", "--flag", "value"]
+def test_tui_returns_selected_command_arguments():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            search = tui.query_one("#search", Input)
+            search.value = "subtitles extract"
+            await pilot.pause()
+            arg_input = tui.query_one("#arg-input", Input)
+            arg_input.focus()
+            arg_input.value = "video.mov --stream 2"
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+        return tui.return_value
+
+    result = asyncio.run(scenario())
+    assert result == ["media", "subtitles", "extract", "video.mov", "--stream", "2"]
 
 
-def test_root_interactive_menu_dispatches_selected_command(invoke, monkeypatch):
+def test_tui_empty_search_and_back_to_commands():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            search = tui.query_one("#search", Input)
+            search.value = "zzzz-no-such-command"
+            await pilot.pause()
+            assert tui.visible_commands == []
+            assert tui.selected_command is None
+            canvas = tui.query_one("#command-detail", DetailCanvas)
+            assert "No matching commands" in canvas.render().plain
+
+            search.focus()
+            await pilot.pause()
+            tui.action_go_back()
+            await pilot.pause()
+            assert search.value == ""
+            assert len(tui.visible_commands) == len(tui.commands)
+            assert tui.focused is not None
+            assert tui.focused.id == "command-list"
+
+    asyncio.run(scenario())
+
+
+def test_root_interactive_tui_dispatches_selected_command(invoke, monkeypatch):
     monkeypatch.setattr("heybe.cli.is_interactive_terminal", lambda: True)
-    selections: list[object] = [
-        ["dev", "timestamp"],
-    ]
+    selections: list[list[str] | None] = [["dev", "timestamp"]]
 
-    def fake_choose(root_app):
+    def fake_run_tui(root_app):
         assert root_app is app
         return selections.pop(0)
 
-    monkeypatch.setattr("heybe.cli.choose_command", fake_choose)
+    monkeypatch.setattr(tui_module, "run_tui", fake_run_tui)
     result = invoke([])
-    assert result.exit_code == 0
+    assert result.exit_code == 0, result.stderr
     assert "ISO 8601:" in result.stdout
 
-    # Cancelling the menu exits cleanly without running a command.
-    monkeypatch.setattr("heybe.cli.choose_command", lambda root_app: None)
+    monkeypatch.setattr(tui_module, "run_tui", lambda root_app: None)
     cancelled = invoke([])
     assert cancelled.exit_code == 0
     assert cancelled.stdout == ""
+
+
+def test_tui_command_rejects_non_interactive_and_flags(invoke, monkeypatch):
+    non_tty = invoke(["tui"])
+    assert non_tty.exit_code == 2
+    assert "interactive terminal" in non_tty.stderr
+
+    monkeypatch.setattr("heybe.cli.is_interactive_terminal", lambda: True)
+    no_input = invoke(["tui", "--no-input"])
+    assert no_input.exit_code == 2
+    assert "--no-input" in no_input.stderr
+
+    json_result = invoke(["tui", "--json"])
+    assert json_result.exit_code == 2
+    assert "--json" in json_result.stderr
+
+
+def test_tui_command_dispatches_selected_command(invoke, monkeypatch):
+    monkeypatch.setattr("heybe.cli.is_interactive_terminal", lambda: True)
+    monkeypatch.setattr(tui_module, "run_tui", lambda root_app: ["dev", "timestamp"])
+    result = invoke(["tui"])
+    assert result.exit_code == 0, result.stderr
+    assert "ISO 8601:" in result.stdout
 
 
 def test_interactive_mode_respects_no_input_and_json(invoke, monkeypatch):
     monkeypatch.setattr("heybe.cli.is_interactive_terminal", lambda: True)
 
     def must_not_run(root_app):
-        raise AssertionError("menu should not be invoked")
+        raise AssertionError("TUI should not be invoked")
 
-    monkeypatch.setattr("heybe.cli.choose_command", must_not_run)
+    monkeypatch.setattr(tui_module, "run_tui", must_not_run)
     no_input = invoke(["--no-input"])
     assert no_input.exit_code == 0
     from tests.helpers import strip_ansi
@@ -149,19 +213,18 @@ def test_interactive_mode_respects_no_input_and_json(invoke, monkeypatch):
 
     json_result = invoke(["--json"])
     assert json_result.exit_code == 0
-    import json
-
     payload = json.loads(json_result.stdout)
     assert payload["name"] == "heybe"
+    assert "tui" in {entry["name"] for entry in payload["commands"]}
 
 
-def test_interactive_menu_keyboard_interrupt_exits_130(invoke, monkeypatch):
+def test_interactive_tui_keyboard_interrupt_exits_130(invoke, monkeypatch):
     monkeypatch.setattr("heybe.cli.is_interactive_terminal", lambda: True)
 
     def interrupt(root_app):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("heybe.cli.choose_command", interrupt)
+    monkeypatch.setattr(tui_module, "run_tui", interrupt)
     result = invoke([])
     assert result.exit_code == 130
     assert "Cancelled" in result.stderr
