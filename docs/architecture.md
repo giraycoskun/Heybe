@@ -28,15 +28,16 @@ command tree.
    the registry.
 2. The root callback resolves global flags from CLI and environment
    (`HEYBE_JSON`, `HEYBE_DRY_RUN`, ...).
-3. Without a subcommand, an interactive terminal opens the Textual UI; a
-   non-TTY prints help and exits; `--json` emits a command catalog.
+3. For an interactive root invocation, a `Runtime` object is stored on the
+   Typer context and the Textual UI opens. A non-TTY prints help and exits;
+   `--json` emits a command catalog.
 4. The TUI filters commands from the Typer tree and returns the selected path
    and arguments. It exits, then dispatches those arguments through the normal
-   Typer app with the original global flags.
-5. A `Runtime` object is stored on the Typer context without eagerly loading
-   config or touching the filesystem.
-6. Commands obtain the runtime, call business logic through
-   `execute_action`, and render human or JSON output.
+   Typer app with the original global flags. Cancellation exits with status
+   `130`.
+5. Subcommands obtain the runtime from context without eagerly loading config
+   or touching the filesystem, call business logic through `execute_action`,
+   and render human or JSON output.
 
 `HeybeTyper` injects hidden copies of global options into subcommands so flags
 such as `--json`, `--dry-run` and `--config` work after command names too.

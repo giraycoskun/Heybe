@@ -24,7 +24,8 @@ Planned version: `0.2.0`. Draft release notes are in
   TUI and `textual>=8.2.0`, loaded lazily when the UI launches.
 - Bare `heybe` keeps help and `--json` catalog behavior outside an interactive
   terminal; explicit `heybe tui` rejects non-TTY sessions, `--no-input`, and
-  `--json` with exit code `2`.
+  `--json` with exit code `2`. Cancelling the TUI with `Ctrl+C` exits without
+  running a command and returns status `130`.
 - Root JSON help now includes the `tui` command.
 
 ## [0.1.1] - 2026-12-18

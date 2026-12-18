@@ -146,8 +146,10 @@ def _launch_tui(runtime: Runtime) -> None:
     except KeyboardInterrupt:
         runtime.output.error("Cancelled.")
         raise typer.Exit(130) from None
-    if selection is not None:
-        _dispatch_selection(runtime, selection)
+    if selection is None:
+        runtime.output.error("Cancelled.")
+        raise typer.Exit(130) from None
+    _dispatch_selection(runtime, selection)
 
 
 @app.callback()
@@ -201,7 +203,9 @@ def main(
     ] = None,
     no_input: Annotated[
         bool | None,
-        typer.Option("--no-input", is_flag=True, help="Never prompt for input or open menus."),
+        typer.Option(
+            "--no-input", is_flag=True, help="Never prompt for input or open the terminal UI."
+        ),
     ] = None,
     dry_run: Annotated[
         bool | None,

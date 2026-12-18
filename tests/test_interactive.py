@@ -103,6 +103,8 @@ def test_tui_preserves_arguments_when_reselecting_same_command():
         tui = HeybeTUI(app)
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
+            first = tui.visible_commands[0]
+            second = tui.visible_commands[1]
             await pilot.press("enter")
             await pilot.pause()
             arg_input = tui.query_one("#arg-input", Input)
@@ -119,7 +121,7 @@ def test_tui_preserves_arguments_when_reselecting_same_command():
             await pilot.press("enter")
             await pilot.pause()
             assert tui.selected_command is not None
-            assert tui.selected_command.full_path == ("dev", "secret")
+            assert tui.selected_command.full_path == first.full_path
             assert tui.focused is arg_input
             assert arg_input.value == "16"
 
@@ -128,10 +130,22 @@ def test_tui_preserves_arguments_when_reselecting_same_command():
             await pilot.press("down")
             await pilot.pause()
             assert tui.selected_command is not None
-            assert tui.selected_command.full_path == ("dev", "uuid")
+            assert tui.selected_command.full_path == second.full_path
             assert arg_input.value == ""
 
     asyncio.run(scenario())
+
+
+def test_tui_ctrl_c_cancels_without_selection():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+        return tui.return_value
+
+    assert asyncio.run(scenario()) is None
 
 
 def test_tui_searches_navigates_and_previews_arguments():
@@ -141,8 +155,10 @@ def test_tui_searches_navigates_and_previews_arguments():
             await pilot.pause()
             assert len(tui.commands) >= 40
             assert len(tui.visible_commands) == len(tui.commands)
+            first = tui.visible_commands[0]
+            second = tui.visible_commands[1]
             assert tui.selected_command is not None
-            assert tui.selected_command.full_path == ("dev", "secret")
+            assert tui.selected_command.full_path == first.full_path
             options = tui.query_one("#command-list", OptionList)
             assert options.option_count == len(tui.commands)
             assert tui.focused is options
@@ -150,12 +166,12 @@ def test_tui_searches_navigates_and_previews_arguments():
             canvas = tui.query_one("#command-detail", DetailCanvas)
             rendered = canvas.render().plain
             assert "%" in rendered and "@" in rendered
-            assert "dev / secret" in rendered
+            assert f"{first.group} / {' '.join(first.path)}" in rendered
 
             await pilot.press("down")
             await pilot.pause()
             assert tui.selected_command is not None
-            assert tui.selected_command.full_path == ("dev", "uuid")
+            assert tui.selected_command.full_path == second.full_path
 
             await pilot.press("ctrl+f")
             await pilot.pause()
@@ -185,7 +201,7 @@ def test_tui_searches_navigates_and_previews_arguments():
 
             arg_input.value = '"unclosed'
             await pilot.pause()
-            tui.action_run_selected()
+            await pilot.press("enter")
             await pilot.pause()
             error_preview = _static_plain(tui.query_one("#command-preview", Static))
             assert "Invalid arguments" in error_preview
@@ -220,20 +236,36 @@ def test_tui_empty_search_and_back_to_commands():
         tui = HeybeTUI(app)
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
+            arg_input = tui.query_one("#arg-input", Input)
+            arg_input.value = "old"
+            await pilot.pause()
+
+            await pilot.press("/")
+            await pilot.pause()
             search = tui.query_one("#search", Input)
+            assert tui.focused is search
             search.value = "zzzz-no-such-command"
             await pilot.pause()
             assert tui.visible_commands == []
             assert tui.selected_command is None
+            assert arg_input.disabled
+            assert arg_input.value == ""
             canvas = tui.query_one("#command-detail", DetailCanvas)
             assert "No matching commands" in canvas.render().plain
 
-            search.focus()
+            await pilot.press("enter")
             await pilot.pause()
-            tui.action_go_back()
+            assert tui.focused is not None
+            assert tui.focused.id == "command-list"
+            assert search.value == "zzzz-no-such-command"
+
+            await pilot.press("escape")
             await pilot.pause()
             assert search.value == ""
             assert len(tui.visible_commands) == len(tui.commands)
+            assert not arg_input.disabled
+            assert tui.selected_command is not None
+            assert tui.selected_command == tui.visible_commands[0]
             assert tui.focused is not None
             assert tui.focused.id == "command-list"
 
@@ -255,8 +287,9 @@ def test_root_interactive_tui_dispatches_selected_command(invoke, monkeypatch):
 
     monkeypatch.setattr(tui_module, "run_tui", lambda root_app: None)
     cancelled = invoke([])
-    assert cancelled.exit_code == 0
+    assert cancelled.exit_code == 130
     assert cancelled.stdout == ""
+    assert "Cancelled" in cancelled.stderr
 
 
 def test_tui_command_rejects_non_interactive_and_flags(invoke, monkeypatch):
@@ -280,6 +313,41 @@ def test_tui_command_dispatches_selected_command(invoke, monkeypatch):
     result = invoke(["tui"])
     assert result.exit_code == 0, result.stderr
     assert "ISO 8601:" in result.stdout
+
+    monkeypatch.setattr(tui_module, "run_tui", lambda root_app: None)
+    cancelled = invoke(["tui"])
+    assert cancelled.exit_code == 130
+    assert cancelled.stdout == ""
+    assert "Cancelled" in cancelled.stderr
+
+
+def test_tui_dispatch_preserves_launch_global_flags(invoke, monkeypatch, tmp_path):
+    monkeypatch.setattr("heybe.cli.is_interactive_terminal", lambda: True)
+    monkeypatch.setattr(tui_module, "run_tui", lambda root_app: ["config", "edit", "--json"])
+    custom = tmp_path / "custom.toml"
+    result = invoke(
+        ["tui", "--dry-run", "--config", str(custom)],
+        env={"EDITOR": "true"},
+    )
+    assert result.exit_code == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["dry_run"] is True
+    assert payload["command"][0] == "true"
+    assert payload["path"] == str(custom)
+
+
+def test_tui_dispatch_propagates_nonzero_exit_code(invoke, monkeypatch):
+    monkeypatch.setattr("heybe.cli.is_interactive_terminal", lambda: True)
+    monkeypatch.setattr(
+        tui_module,
+        "run_tui",
+        lambda root_app: ["files", "checksum", "/no/such/file", "--json"],
+    )
+    result = invoke(["tui"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    payload = json.loads(result.stderr)
+    assert "does not exist" in payload["error"]["message"]
 
 
 def test_interactive_mode_respects_no_input_and_json(invoke, monkeypatch):
@@ -309,9 +377,10 @@ def test_interactive_tui_keyboard_interrupt_exits_130(invoke, monkeypatch):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(tui_module, "run_tui", interrupt)
-    result = invoke([])
-    assert result.exit_code == 130
-    assert "Cancelled" in result.stderr
+    for args in ([], ["tui"]):
+        result = invoke(args)
+        assert result.exit_code == 130
+        assert "Cancelled" in result.stderr
 
 
 def test_non_tty_is_not_interactive_under_runner():

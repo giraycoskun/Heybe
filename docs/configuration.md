@@ -79,7 +79,7 @@ Unknown keys are rejected. A copyable example is in
 | `HEYBE_VERBOSE` | Verbose diagnostics on stderr |
 | `HEYBE_QUIET` | Suppress informational output |
 | `HEYBE_NO_COLOR` / `NO_COLOR` | Disable colors |
-| `HEYBE_NO_INPUT` | Never prompt or open menus |
+| `HEYBE_NO_INPUT` | Never prompt or open the terminal UI |
 | `HEYBE_DRY_RUN` | Preview side effects |
 | `HEYBE_CONFIG` | Alternate `config.toml` path |
 | `HEYBE_SHELL` | Shell for completion (`bash` or `zsh`) |

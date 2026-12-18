@@ -113,6 +113,11 @@ class HeybeTUI(App[list[str] | None]):
         border: tall #6674ff;
     }
 
+    Input:disabled {
+        color: #6e7ca3;
+        border: tall #1f2a4d;
+    }
+
     #command-list {
         height: 1fr;
         padding: 0;
@@ -294,6 +299,10 @@ class HeybeTUI(App[list[str] | None]):
         if not visible:
             option_list.add_option(Option("No matching commands", id="none", disabled=True))
             self._selected = None
+            args_input = self.query_one("#arg-input", Input)
+            args_input.value = ""
+            args_input.disabled = True
+            args_input.placeholder = "No command selected"
             self._update_detail(None)
             self._update_preview()
             return
@@ -313,6 +322,7 @@ class HeybeTUI(App[list[str] | None]):
         self._selected = command
         self._update_detail(command)
         args_input = self.query_one("#arg-input", Input)
+        args_input.disabled = False
         if changed and args_input.value:
             args_input.value = ""
         required = []
@@ -444,7 +454,8 @@ class HeybeTUI(App[list[str] | None]):
 
     def action_go_back(self) -> None:
         search = self.query_one("#search", Input)
-        if self.focused is search and search.value:
+        args_input = self.query_one("#arg-input", Input)
+        if search.value and self.focused is not args_input:
             search.value = ""
             self._apply_filter("")
         self.query_one("#command-list", OptionList).focus()
@@ -467,6 +478,6 @@ class HeybeTUI(App[list[str] | None]):
 
 
 def run_tui(root_app: Any) -> list[str] | None:
-    """Launch the TUI and return the selected CLI arguments, if any."""
+    """Launch the TUI and return selected CLI arguments, or None when cancelled."""
 
     return HeybeTUI(root_app).run()

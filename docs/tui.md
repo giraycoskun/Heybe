@@ -40,12 +40,12 @@ than the pane, keeping its foreground content readable over the logo.
 | `/` or `Ctrl+F` | Focus the search box |
 | `Enter` in search | Return focus to the command list |
 | `Enter` on a command | Focus the arguments input |
-| `Esc` | Clear a focused search, or return focus to the command list |
+| `Esc` | Clear an active search unless editing arguments, or return focus to the command list |
 | `Enter` in arguments | Run the selected command |
 | `Ctrl+R` | Run the selected command from anywhere |
 | `Tab` | Move focus between the command list, detail pane, arguments, and search |
 | `PageUp` / `PageDown` | Scroll the focused command detail pane |
-| `Ctrl+C` | Quit without running a command |
+| `Ctrl+C` | Cancel without running a command and exit with status `130` |
 
 Long command details also respond to the mouse wheel.
 
@@ -57,8 +57,8 @@ match. Matches in the command path are ranked first; otherwise results keep
 their registered module order.
 
 When nothing matches, the detail pane reports that no commands were found and
-leaves the arguments input inactive. Clear the search or press `Esc` to restore
-the full list.
+disables the arguments input. Clear the search or press `Esc` from the command
+list to restore the full command list.
 
 ## Arguments and execution
 
@@ -77,7 +77,7 @@ unbalanced quote shows an error in the preview instead of running the command.
 Running a command closes the TUI and dispatches the selected command and
 arguments through the normal CLI, so output modes, error handling, exit codes,
 and terminal-restoring commands such as `heybe config edit` behave the same as
-when invoked directly.
+when invoked directly. Cancelling with `Ctrl+C` exits with status `130`.
 
 Textual is imported only when the TUI launches, so normal CLI commands do not
 pay its startup cost.
