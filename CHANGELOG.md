@@ -2,10 +2,7 @@
 
 All notable changes to Heybe are documented in this file.
 
-## [Unreleased]
-
-Planned version: `0.2.0`. Draft release notes are in
-[`docs/release-notes/0.2.0.md`](docs/release-notes/0.2.0.md).
+## [0.2.0] - 2026-12-18
 
 ### Added
 
@@ -20,8 +17,8 @@ Planned version: `0.2.0`. Draft release notes are in
   and `tools.ffmpeg` / `tools.ffprobe` / `tools.spotdl`; both commands appear
   in the TUI command browser and support dry-run, JSON output, and redaction
   for sensitive values.
-- Dedicated [Terminal UI](docs/tui.md) documentation page and draft `0.2.0`
-  release notes.
+- Dedicated [Terminal UI](docs/tui.md) documentation page and `0.2.0` release
+  notes.
 
 ### Changed
 
@@ -32,6 +29,7 @@ Planned version: `0.2.0`. Draft release notes are in
   `--json` with exit code `2`. Cancelling the TUI with `Ctrl+C` exits without
   running a command and returns status `130`.
 - Root JSON help now includes the `tui` command.
+- Bumped the package version to `0.2.0`.
 
 ## [0.1.1] - 2026-12-18
 

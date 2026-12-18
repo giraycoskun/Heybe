@@ -19,7 +19,7 @@ consistent interface with JSON output and dry-run support.
 
 ## Status
 
-- **Release:** `0.1.1` (Beta), published on [PyPI](https://pypi.org/project/heybe/)
+- **Release:** `0.2.0` (Beta), published on [PyPI](https://pypi.org/project/heybe/)
 - **Documentation:** published on [GitHub Pages](https://giraycoskun.github.io/Heybe/)
 - **Platforms:** Python 3.13+ on macOS and Linux
 - **License:** [MIT](https://github.com/giraycoskun/Heybe/blob/main/LICENSE)
@@ -70,7 +70,7 @@ heybe jobs validate
 | [Configuration](https://giraycoskun.github.io/Heybe/configuration/) | XDG paths, settings, overrides, config set/unset |
 
 Project guides: [Architecture](https://giraycoskun.github.io/Heybe/architecture/),
-[Next release notes (draft)](https://giraycoskun.github.io/Heybe/release-notes/0.2.0/),
+[Release notes (0.2.0)](https://giraycoskun.github.io/Heybe/release-notes/0.2.0/),
 [Adding a command](https://giraycoskun.github.io/Heybe/adding-a-command/),
 [Contributing](https://giraycoskun.github.io/Heybe/development/),
 [Troubleshooting](https://giraycoskun.github.io/Heybe/troubleshooting/), and

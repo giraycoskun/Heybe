@@ -92,5 +92,5 @@ nav:
       - Architecture: architecture.md
       - Adding a command: adding-a-command.md
       - Contributing: development.md
-      - Next release notes: release-notes/0.2.0.md
+      - Release notes 0.2.0: release-notes/0.2.0.md
   - Troubleshooting: troubleshooting.md

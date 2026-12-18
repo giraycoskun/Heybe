@@ -71,8 +71,8 @@ run the checks, commit and push to `dev`, fast-forward `main`, then push the
 matching tag:
 
 ```bash
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 The workflow verifies the tag, runs tests, builds the wheel and sdist,

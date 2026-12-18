@@ -59,7 +59,7 @@ heybe --json system report
 
 !!! tip "Current status"
 
-    Heybe **0.1.1** is published on [PyPI](https://pypi.org/project/heybe/)
+    Heybe **0.2.0** is published on [PyPI](https://pypi.org/project/heybe/)
     under the [MIT License](https://github.com/giraycoskun/Heybe/blob/main/LICENSE).
     Development happens on `dev`; releases are published from `main`.
 
