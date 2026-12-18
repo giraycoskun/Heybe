@@ -41,6 +41,9 @@ concurrency = 2
 
 [notify]
 discord_timeout = 10.0
+ntfy_server = "https://ntfy.sh"
+# ntfy_topic = "heybe-alerts"
+ntfy_timeout = 10.0
 
 [jobs]
 default_timeout = 300
@@ -65,6 +68,9 @@ default_timeout = 300
 | `music.cookie_file` | unset | `HEYBE_MUSIC_COOKIE_FILE` |
 | `music.concurrency` | `2` (1–32) | `HEYBE_MUSIC_CONCURRENCY` |
 | `notify.discord_timeout` | `10.0` (seconds) | `HEYBE_NOTIFY_DISCORD_TIMEOUT` |
+| `notify.ntfy_server` | `https://ntfy.sh` | `HEYBE_NOTIFY_NTFY_SERVER` |
+| `notify.ntfy_topic` | unset | `HEYBE_NOTIFY_NTFY_TOPIC` |
+| `notify.ntfy_timeout` | `10.0` (seconds) | `HEYBE_NOTIFY_NTFY_TIMEOUT` |
 | `jobs.default_timeout` | `300` (seconds) | `HEYBE_JOBS_DEFAULT_TIMEOUT` |
 | `jobs.history_retention_days` | `30` | `HEYBE_JOBS_HISTORY_RETENTION_DAYS` |
 | `jobs.history_max_entries` | `1000` | `HEYBE_JOBS_HISTORY_MAX_ENTRIES` |
@@ -103,6 +109,9 @@ heybe config show --json              # effective config as JSON
 heybe config set music.library ~/Music
 heybe config set music.concurrency 3
 heybe config set files.concurrency 4
+heybe config set notify.ntfy_server https://ntfy.example.com
+heybe config set notify.ntfy_topic heybe-alerts
+heybe config set notify.ntfy_timeout 10
 heybe config set music.cookie_file ~/cookies.txt
 heybe config set tools.ffmpeg /usr/local/bin/ffmpeg
 heybe config set tools.ffprobe /usr/local/bin/ffprobe
@@ -129,8 +138,9 @@ validates the value with the same schema used at load time, creates
 `config.toml` when needed, and writes atomically. `config unset KEY` removes a
 setting so its built-in default or PATH lookup applies. Both commands support
 `--dry-run`, `--json`, and `--config PATH`, and sensitive values such as
-`music.cookie_file` are redacted from output. `config set` writes normalized
-TOML, so comments in an existing `config.toml` are not preserved. Environment
+`music.cookie_file` and `notify.ntfy_topic` are redacted from output.
+`config set` writes normalized TOML, so comments in an existing `config.toml`
+are not preserved. Environment
 variables still take precedence over values written to `config.toml`.
 
 ## Secrets and redaction
@@ -145,6 +155,9 @@ variables still take precedence over values written to `config.toml`.
 - `music.cookie_file` points to a Netscape `cookies.txt` exported for
   `https://music.youtube.com`; the path is passed to spotDL but masked in
   Heybe output and dry-run commands.
+- `notify.ntfy_topic` acts as an ntfy publish/subscribe password and is masked
+  in configuration output, provider status, and errors. ntfy server URLs must
+  not include credentials.
 - Keep literal credentials out of TOML files.
 
 See [examples](https://github.com/giraycoskun/Heybe/tree/main/examples) for job

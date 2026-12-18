@@ -12,7 +12,7 @@ REDACTED = "***"
 _SENSITIVE_TOKEN = (
     r"(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|"
     r"auth(?:orization)?|credential|cookie|webhook(?:[_-]?url)?|"
-    r"private[_-]?key|session)"
+    r"ntfy[_-]?topic|private[_-]?key|session)"
 )
 
 _SENSITIVE_KEY_RE = re.compile(rf"(?i)(?:^|[^a-z])(?:{_SENSITIVE_TOKEN})(?:$|[^a-z])")

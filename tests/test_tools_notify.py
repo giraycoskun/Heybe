@@ -18,6 +18,15 @@ from heybe.integrations.discord import (
     validate_webhook_url,
 )
 from heybe.integrations.notifications import DeliveryResult
+from heybe.integrations.ntfy import (
+    NtfyProvider,
+    resolve_ntfy_config,
+    resolve_ntfy_topic,
+    validate_ntfy_message,
+    validate_ntfy_server,
+    validate_ntfy_title,
+    validate_ntfy_topic,
+)
 from heybe.modules.notify import service as notify_service
 from heybe.modules.tools import service as tools_service
 from tests.helpers import parse_json
@@ -299,6 +308,226 @@ def test_discord_validation_and_resolution():
         validate_message("   ")
     with pytest.raises(UsageError):
         validate_message("x" * 2001)
+
+
+def test_ntfy_provider_success_and_request_shape():
+    requests: list[httpx.Request] = []
+    timeouts: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"id": "abc"})
+
+    def factory(timeout: float) -> httpx.Client:
+        timeouts.append(timeout)
+        return httpx.Client(transport=httpx.MockTransport(handler), timeout=timeout)
+
+    provider = NtfyProvider(
+        "https://ntfy.example.com/",
+        "alerts",
+        timeout=6.5,
+        title="Heybe task finished",
+        client_factory=factory,
+    )
+    result = provider.send("hello world")
+    assert result == DeliveryResult(provider="ntfy", success=True, status_code=200)
+    assert timeouts == [6.5]
+    assert len(requests) == 1
+    assert requests[0].method == "POST"
+    assert str(requests[0].url) == "https://ntfy.example.com/"
+    assert json.loads(requests[0].content) == {
+        "topic": "alerts",
+        "message": "hello world",
+        "title": "Heybe task finished",
+    }
+
+
+def test_ntfy_provider_http_errors_rate_limit_timeout_and_redaction():
+    def error_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, text="forbidden topic secret-topic")
+
+    provider = NtfyProvider(
+        "https://ntfy.example.com",
+        "secret-topic",
+        client_factory=lambda timeout: httpx.Client(
+            transport=httpx.MockTransport(error_handler), timeout=timeout
+        ),
+    )
+    with pytest.raises(NotificationError) as exc_info:
+        provider.send("message")
+    message = str(exc_info.value)
+    assert "HTTP 403" in message
+    assert "secret-topic" not in message
+
+    def short_topic_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, text="server echoed abc")
+
+    short_provider = NtfyProvider(
+        "https://ntfy.example.com",
+        "abc",
+        client_factory=lambda timeout: httpx.Client(
+            transport=httpx.MockTransport(short_topic_handler), timeout=timeout
+        ),
+    )
+    with pytest.raises(NotificationError) as short_info:
+        short_provider.send("message")
+    assert "abc" not in str(short_info.value)
+    assert "***" in str(short_info.value)
+
+    def rate_limit_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, headers={"Retry-After": "7"}, text="slow down")
+
+    provider = NtfyProvider(
+        "https://ntfy.example.com",
+        "alerts",
+        client_factory=lambda timeout: httpx.Client(
+            transport=httpx.MockTransport(rate_limit_handler), timeout=timeout
+        ),
+    )
+    with pytest.raises(NotificationError) as exc_info:
+        provider.send("message")
+    assert "429" in str(exc_info.value)
+    assert "7 seconds" in str(exc_info.value)
+
+    def timeout_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    provider = NtfyProvider(
+        "https://ntfy.example.com",
+        "alerts",
+        timeout=1.5,
+        client_factory=lambda timeout: httpx.Client(
+            transport=httpx.MockTransport(timeout_handler), timeout=timeout
+        ),
+    )
+    with pytest.raises(NotificationError) as exc_info:
+        provider.send("message")
+    assert "timed out" in str(exc_info.value).lower()
+
+    def connect_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("cannot connect", request=request)
+
+    provider = NtfyProvider(
+        "https://ntfy.example.com",
+        "alerts",
+        client_factory=lambda timeout: httpx.Client(
+            transport=httpx.MockTransport(connect_handler), timeout=timeout
+        ),
+    )
+    with pytest.raises(NotificationError) as exc_info:
+        provider.send("message")
+    assert "Could not reach" in str(exc_info.value)
+
+
+def test_ntfy_validation_and_config_resolution():
+    assert validate_ntfy_server("https://ntfy.sh/") == "https://ntfy.sh"
+    assert validate_ntfy_server("https://example.com/ntfy") == "https://example.com/ntfy"
+    for bad in [
+        "",
+        "not-a-url",
+        "ftp://ntfy.sh",
+        "https://ntfy.sh?x=1",
+        "https://ntfy.sh#frag",
+        "https://user:pass@ntfy.sh",
+        "https://exa mple.com",
+    ]:
+        with pytest.raises(ConfigurationError):
+            validate_ntfy_server(bad)
+
+    assert validate_ntfy_topic("heybe_alerts-1") == "heybe_alerts-1"
+    for bad in ["", "bad topic", "a/b", "x" * 65]:
+        with pytest.raises(ConfigurationError):
+            validate_ntfy_topic(bad)
+
+    assert resolve_ntfy_topic("topic") == "topic"
+    with pytest.raises(ConfigurationError) as exc_info:
+        resolve_ntfy_topic(None)
+    assert "HEYBE_NOTIFY_NTFY_TOPIC" in (exc_info.value.hint or "")
+
+    assert resolve_ntfy_config(
+        {
+            "HEYBE_NOTIFY_NTFY_SERVER": "https://ntfy.env.example/",
+            "HEYBE_NOTIFY_NTFY_TOPIC": "env-topic",
+        }
+    ) == ("https://ntfy.env.example", "env-topic")
+    assert resolve_ntfy_config(
+        {},
+        server="https://ntfy.config.example",
+        topic="config-topic",
+    ) == ("https://ntfy.config.example", "config-topic")
+
+    assert validate_ntfy_title(None) is None
+    assert validate_ntfy_title(" Build done ") == "Build done"
+    for bad_title in ["", "   ", "line\nbreak", "x" * 201]:
+        with pytest.raises(UsageError):
+            validate_ntfy_title(bad_title)
+    assert validate_ntfy_message("hello") == "hello"
+    for bad_message in ["", "   ", "null\x00byte", "x" * 4097]:
+        with pytest.raises(UsageError):
+            validate_ntfy_message(bad_message)
+
+
+def test_ntfy_provider_status_and_cli_dry_run(invoke):
+    payload = invoke(
+        ["notify", "providers", "--json"],
+        env={"HEYBE_NOTIFY_NTFY_TOPIC": "private-topic"},
+    )
+    assert payload.exit_code == 0, payload.stderr
+    assert "private-topic" not in payload.stdout
+    providers = {entry["name"]: entry for entry in parse_json(payload)["providers"]}
+    assert providers["ntfy"]["configured"] is True
+
+    human = invoke(["notify", "ntfy", "hello there", "--title", "Greeting", "--dry-run"])
+    assert human.exit_code == 0
+    assert "Would send ntfy notification: hello there" in human.stdout
+    json_result = invoke(["notify", "ntfy", "hello", "--title", "Greeting", "--dry-run", "--json"])
+    json_payload = parse_json(json_result)
+    assert json_payload["provider"] == "ntfy"
+    assert json_payload["dry_run"] is True
+    assert json_payload["title"] == "Greeting"
+    assert invoke(["notify", "ntfy", "", "--dry-run"]).exit_code == 2
+    assert invoke(["notify", "ntfy", "hello", "--title", "bad\nline", "--dry-run"]).exit_code == 2
+
+
+def test_notify_ntfy_cli_with_injected_provider(invoke, monkeypatch, tmp_path):
+    import heybe.modules.notify.cli as notify_cli
+
+    calls: list[dict] = []
+
+    class StubProvider:
+        name = "ntfy"
+
+        def send(self, message: str) -> DeliveryResult:
+            return DeliveryResult(provider="ntfy", success=True, status_code=200)
+
+    def fake_build(name, env, **kwargs):
+        calls.append({"name": name, **kwargs})
+        return StubProvider()
+
+    monkeypatch.setattr(notify_cli, "build_provider", fake_build)
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[notify]\nntfy_server = 'https://ntfy.test'\nntfy_topic = 'alerts'\nntfy_timeout = 3.5\n",
+        encoding="utf-8",
+    )
+    human = invoke(["notify", "ntfy", "hello", "--title", "Build done", "--config", str(config)])
+    assert human.exit_code == 0, human.stderr
+    assert "ntfy notification sent" in human.stdout
+    assert calls[-1]["name"] == "ntfy"
+    assert calls[-1]["timeout"] == 3.5
+    assert calls[-1]["ntfy_server"] == "https://ntfy.test"
+    assert calls[-1]["ntfy_topic"] == "alerts"
+    assert calls[-1]["ntfy_title"] == "Build done"
+
+    json_result = invoke(["notify", "ntfy", "hello", "--json", "--config", str(config)])
+    assert json_result.exit_code == 0
+    assert parse_json(json_result)["delivered"] is True
+
+
+def test_notify_ntfy_missing_topic_errors(invoke):
+    missing = invoke(["notify", "ntfy", "hello"])
+    assert missing.exit_code == 2
+    assert "ntfy topic is not configured" in missing.stderr
 
 
 def test_provider_factory_unknown_provider():

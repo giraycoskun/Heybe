@@ -32,6 +32,10 @@ All notable changes to Heybe are documented in this file.
 - `AGENTS.md` and contributor docs now require future modules and integrations
   to use bounded concurrency via `run_bounded_batch` for independent work,
   preserve order, and serialize shared-target or dependent operations.
+- Notifications now support ntfy through `notify.ntfy_server`,
+  `notify.ntfy_topic`, and `notify.ntfy_timeout` (with `HEYBE_NOTIFY_NTFY_*`
+  overrides), the `notify ntfy MESSAGE [--title TITLE]` command, redacted
+  topics, and provider status.
 - TUI text copy support: mouse selection can be copied with `Ctrl+C`, `Ctrl+Y`,
   or `Cmd+C`; `Ctrl+Y` copies the current command line when nothing is
   selected, and `Ctrl+C` cancels only when there is no selection.

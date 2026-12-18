@@ -12,7 +12,7 @@ src/heybe/
                       # registry, Typer helpers, completion, clock
   modules/
     dev/ media/ music/ files/ system/ notify/ scripts/ jobs/ tools/ config/
-  integrations/       # FFmpeg, FFprobe, spotDL, Discord adapters
+  integrations/       # FFmpeg, FFprobe, spotDL, Discord, ntfy adapters
   scheduler/          # cron subset, systemd and launchd backends
   storage/            # TOML writer, SQLite history
   ui/                 # Rich output, ASCII logo, Textual TUI, metadata
@@ -55,8 +55,8 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
   stderr suppress progress. Exit codes are `0` success, `1` runtime, `2`
   usage/config, `3` missing tool, `4` timeout, `130` interrupted.
 - **Redaction:** `core/redaction.py` masks sensitive options, webhook URLs,
-  authorization headers, bearer tokens and query secrets in errors, logs,
-  history and configuration output.
+  authorization headers, bearer tokens, query secrets, and ntfy topics in
+  errors, logs, history and configuration output.
 - **Processes:** `core/process.py` is the only subprocess entry point. It uses
   explicit argument lists with `shell=False`, supports cwd/env overrides,
   timeouts, cancellation, streaming callbacks, dry runs, structured results and
@@ -76,8 +76,8 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
   optional binaries (discovery, version inspection). FFmpeg/FFprobe and spotDL
   adapters build on it; the spotDL adapter builds shell-free `sync` commands for
   playlist creation and library updates. Notifications use a
-  `NotificationProvider` protocol with `DiscordProvider` as the first
-  implementation.
+  `NotificationProvider` protocol with Discord webhook and configurable ntfy
+  server/topic providers.
 - **Scheduling:** `scheduler/cron.py` parses only minute intervals, daily and
   weekly five-field expressions. Backends produce a sync plan of file actions
   and pre/post commands, compare content for idempotency, and manage only
