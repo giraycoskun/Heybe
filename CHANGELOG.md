@@ -10,6 +10,12 @@ All notable changes to Heybe are documented in this file.
   selecting a group shows its commands and detailed command pane.
 - TUI parameter details now show default values for optional parameters,
   including flags and command arguments.
+- TUI now uses separate input fields for each command parameter and checkboxes
+  for boolean flags, with live preview and keyboard focus navigation for
+  required, repeatable, and multi-value arguments.
+- TUI documentation now includes current screenshots of the command-group
+  menu, per-parameter form fields, flag checkboxes, repeatable values, and the
+  narrow-terminal layout.
 - TUI text copy support: mouse selection can be copied with `Ctrl+C`, `Ctrl+Y`,
   or `Cmd+C`; `Ctrl+Y` copies the current command line when nothing is
   selected, and `Ctrl+C` cancels only when there is no selection.

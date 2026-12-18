@@ -22,6 +22,8 @@ class MenuParam:
     metavar: str | None
     default: Any = None
     show_default: bool | str = True
+    multiple: bool = False
+    nargs: int = 1
 
     @property
     def display_name(self) -> str:
@@ -104,6 +106,9 @@ def _extract_params(command: Any) -> tuple[MenuParam, ...]:
         show_default = getattr(param, "show_default", True)
         if show_default is None:
             show_default = True
+        multiple = bool(getattr(param, "multiple", False))
+        nargs_value = getattr(param, "nargs", 1)
+        nargs = int(nargs_value) if isinstance(nargs_value, int) else 1
         params.append(
             MenuParam(
                 name=name,
@@ -115,6 +120,8 @@ def _extract_params(command: Any) -> tuple[MenuParam, ...]:
                 metavar=str(metavar) if metavar else None,
                 default=default,
                 show_default=show_default,
+                multiple=multiple,
+                nargs=nargs,
             )
         )
     return tuple(params)
