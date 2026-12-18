@@ -9,6 +9,12 @@ from typing import Annotated, Any
 import typer
 
 from heybe import __version__
+from heybe.core.completion import (
+    SUPPORTED_SHELLS,
+    completion_script,
+    detect_shell,
+    install_completion,
+)
 from heybe.core.registry import module_specs
 from heybe.core.runtime import Runtime, resolve_flag
 from heybe.core.typer_utils import HeybeTyper
@@ -24,11 +30,47 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit(0)
 
 
+def _resolve_completion_shell() -> str:
+    shell = detect_shell()
+    if shell is None:
+        typer.echo(
+            "Could not detect shell. Supported shells: bash, zsh. "
+            "Set SHELL or HEYBE_SHELL to bash or zsh.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    if shell not in SUPPORTED_SHELLS:
+        typer.echo(
+            f"Shell '{shell}' is not supported. Supported shells: bash, zsh.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    return shell
+
+
+def _show_completion_callback(value: bool) -> None:
+    if not value:
+        return
+    shell = _resolve_completion_shell()
+    typer.echo(completion_script(shell))
+    raise typer.Exit(0)
+
+
+def _install_completion_callback(value: bool) -> None:
+    if not value:
+        return
+    shell = _resolve_completion_shell()
+    path = install_completion(shell)
+    typer.echo(f"{shell} completion installed in {path}")
+    typer.echo("Completion will take effect once you restart the terminal")
+    raise typer.Exit(0)
+
+
 app = HeybeTyper(
     name="heybe",
     help=f"{TAGLINE}\n\nRun `heybe` in a terminal to open the interactive menu.",
     invoke_without_command=True,
-    add_completion=True,
+    add_completion=False,
     rich_markup_mode="rich",
     pretty_exceptions_enable=False,
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -92,6 +134,26 @@ def main(
             is_eager=True,
             expose_value=False,
             help="Show the version and exit.",
+        ),
+    ] = False,
+    show_completion: Annotated[
+        bool,
+        typer.Option(
+            "--show-completion",
+            callback=_show_completion_callback,
+            is_eager=True,
+            expose_value=False,
+            help="Show the bash or zsh completion script for the current shell.",
+        ),
+    ] = False,
+    install_completion_flag: Annotated[
+        bool,
+        typer.Option(
+            "--install-completion",
+            callback=_install_completion_callback,
+            is_eager=True,
+            expose_value=False,
+            help="Install bash or zsh completion for the current shell.",
         ),
     ] = False,
     verbose: Annotated[

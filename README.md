@@ -224,8 +224,10 @@ heybe --show-completion
 heybe --install-completion
 ```
 
-The current shell is detected automatically. `--show-completion` prints the
-completion script for bash or zsh without modifying your shell configuration.
+The current shell is detected from `HEYBE_SHELL`/`SHELL` (falling back to
+`shellingham`). `--show-completion` prints the completion script for bash or zsh
+without modifying your shell configuration; set `HEYBE_SHELL=bash` or
+`HEYBE_SHELL=zsh` to choose explicitly.
 
 ## Configuration
 

@@ -48,6 +48,7 @@ then the default `2`.
 | `--dry-run` | `HEYBE_DRY_RUN` | off | Preview side effects without applying them |
 | `--config PATH` | `HEYBE_CONFIG` | XDG config file | Alternate `config.toml` |
 | `--verbose` etc. | truthy: `1`, `true`, `yes`, `on` | | Env flags accept those values |
+| `HEYBE_SHELL` | `bash` or `zsh` | `SHELL` / detection | Selects the shell for `--show-completion` and `--install-completion` |
 
 Global options can be placed before a command group or after a command:
 

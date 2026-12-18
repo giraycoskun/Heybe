@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from heybe import __version__
-from tests.helpers import parse_json
+from tests.helpers import parse_json, strip_ansi
 
 
 def test_version_flag(invoke):
@@ -19,6 +19,7 @@ def test_version_flag(invoke):
 def test_root_help_lists_global_options_and_groups(invoke):
     result = invoke(["--help"], color=True)
     assert result.exit_code == 0
+    help_text = strip_ansi(result.stdout)
     for option in (
         "--version",
         "--verbose",
@@ -30,7 +31,7 @@ def test_root_help_lists_global_options_and_groups(invoke):
         "--config",
         "--help",
     ):
-        assert option in result.stdout
+        assert option in help_text
     for group in (
         "dev",
         "media",
@@ -42,13 +43,13 @@ def test_root_help_lists_global_options_and_groups(invoke):
         "tools",
         "config",
     ):
-        assert group in result.stdout
+        assert group in help_text
 
 
 def test_no_arguments_without_tty_shows_help(invoke):
     result = invoke([])
     assert result.exit_code == 0
-    assert "Usage: heybe" in result.stdout
+    assert "Usage: heybe" in strip_ansi(result.stdout)
     assert "Error:" not in result.stderr
 
 
@@ -76,7 +77,7 @@ def test_no_arguments_with_json_emits_machine_help(invoke):
 def test_group_without_subcommand_shows_help_exit_zero(invoke):
     result = invoke(["jobs"])
     assert result.exit_code == 0
-    assert "Usage: heybe jobs" in result.stdout
+    assert "Usage: heybe jobs" in strip_ansi(result.stdout)
 
 
 def test_unknown_subcommand_has_usage_exit_code(invoke):
@@ -157,10 +158,44 @@ def test_quiet_suppresses_success_information(invoke, tmp_path):
     assert result.stdout.strip() == ""
 
 
-def test_show_completion_generates_shell_script(invoke):
-    result = invoke(["--show-completion"])
-    assert result.exit_code == 0
-    assert "_heybe_completion" in result.stdout
+def test_show_completion_generates_shell_script(invoke, tmp_path):
+    bash_result = invoke(["--show-completion"], env={"SHELL": "/bin/bash"})
+    assert bash_result.exit_code == 0
+    assert "_heybe_completion" in bash_result.stdout
+    assert "complete -o default -F _heybe_completion heybe" in bash_result.stdout
+
+    zsh_result = invoke(["--show-completion"], env={"SHELL": "/bin/zsh"})
+    assert zsh_result.exit_code == 0
+    assert "#compdef heybe" in zsh_result.stdout
+    assert "complete_zsh" in zsh_result.stdout
+
+    override = invoke(["--show-completion"], env={"SHELL": "/bin/bash", "HEYBE_SHELL": "zsh"})
+    assert "#compdef heybe" in override.stdout
+
+    unsupported = invoke(["--show-completion"], env={"SHELL": "/usr/bin/fish"})
+    assert unsupported.exit_code == 1
+    assert "not supported" in unsupported.stderr
+
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    install_bash = invoke(
+        ["--install-completion"],
+        env={"SHELL": "/bin/bash", "HOME": str(home)},
+    )
+    assert install_bash.exit_code == 0
+    bash_script = home / ".bash_completions" / "heybe.sh"
+    assert bash_script.exists()
+    assert str(bash_script) in (home / ".bashrc").read_text()
+
+    install_zsh = invoke(
+        ["--install-completion"],
+        env={"SHELL": "/bin/zsh", "HOME": str(home)},
+    )
+    assert install_zsh.exit_code == 0
+    zsh_script = home / ".zfunc" / "_heybe"
+    assert zsh_script.exists()
+    assert "#compdef heybe" in zsh_script.read_text()
+    assert "fpath+=~/.zfunc" in (home / ".zshrc").read_text()
 
 
 def test_python_m_heybe_works():

@@ -142,7 +142,9 @@ def test_interactive_mode_respects_no_input_and_json(invoke, monkeypatch):
     monkeypatch.setattr("heybe.cli.choose_command", must_not_run)
     no_input = invoke(["--no-input"])
     assert no_input.exit_code == 0
-    assert "Usage: heybe" in no_input.stdout
+    from tests.helpers import strip_ansi
+
+    assert "Usage: heybe" in strip_ansi(no_input.stdout)
 
     json_result = invoke(["--json"])
     assert json_result.exit_code == 0
