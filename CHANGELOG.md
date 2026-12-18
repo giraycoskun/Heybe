@@ -18,6 +18,9 @@ All notable changes to Heybe are documented in this file.
   Bars support deferred totals, indeterminate tasks, and byte/speed display,
   stream output above the bar, and clear when finished. JSON, quiet, dry-run,
   no-color, and non-TTY runs suppress progress.
+- TUI documentation now includes current screenshots of the command-group
+  menu, per-parameter form fields, flag checkboxes, repeatable values, and the
+  narrow-terminal layout.
 - TUI text copy support: mouse selection can be copied with `Ctrl+C`, `Ctrl+Y`,
   or `Cmd+C`; `Ctrl+Y` copies the current command line when nothing is
   selected, and `Ctrl+C` cancels only when there is no selection.

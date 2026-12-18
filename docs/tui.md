@@ -32,6 +32,11 @@ default value for optional parameters, matching the CLI help. The Kilim logo is
 rendered behind the command detail as dim colored ASCII art. Detail text wraps
 to the available pane width and scrolls when longer than the pane.
 
+[![Command groups main menu](assets/tui/command-groups.png)](assets/tui/command-groups.png){ .tui-shot }
+
+*Main menu with command groups and the Kilim logo behind the command detail
+pane.*
+
 ## Keys
 
 | Key | Action |
@@ -73,6 +78,11 @@ argument and value option, and one checkbox for every boolean flag. Labels show
 required or optional status, metavar, default values, and when an input accepts
 multiple values. Optional fields left blank are omitted so CLI defaults apply.
 
+[![Per-parameter argument fields](assets/tui/parameter-fields.png)](assets/tui/parameter-fields.png){ .tui-shot }
+
+*Per-parameter fields for `dev json format`, with a checked `--sort-keys` flag
+and live command preview.*
+
 Use `Tab` and `Shift+Tab` to move between fields, type values, and press `Space`
 on a focused flag checkbox to include or remove that flag. Press `Enter` in a
 value field or `Ctrl+R` from anywhere to run the command. Commands without
@@ -88,6 +98,15 @@ its field; the preview repeats the option flag for each value
 space-separated tokens. The preview updates as you type and uses `shlex.join`,
 showing the exact command line that will run. Unbalanced quotes or extra values
 show an error in the preview instead of running the command.
+
+[![Repeatable option values and flag checkboxes](assets/tui/flag-checkboxes.png)](assets/tui/flag-checkboxes.png){ .tui-shot }
+
+*`scripts add` with repeatable `--env` values and a checked `--force` flag.*
+
+[![Narrow terminal form layout](assets/tui/narrow-config-set.png)](assets/tui/narrow-config-set.png){ .tui-shot }
+
+*`config set` in a narrow terminal; focusing fields scrolls the form and
+preview into view.*
 
 Running a command closes the TUI and dispatches the selected command and
 arguments through the normal CLI, so output modes, error handling, exit codes,
