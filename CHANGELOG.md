@@ -2,6 +2,22 @@
 
 All notable changes to Heybe are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- New `music` module for spotDL playlist folders and library synchronization:
+  `heybe music create NAME QUERY` creates a playlist folder inside the music
+  library, writes its `.spotdl` sync file, and runs the initial sync;
+  `heybe music sync NAME` updates one playlist folder; and
+  `heybe music sync-all` recursively discovers every `.spotdl` file in the
+  library and syncs them in order.
+- Music library and cookie settings (`music.library`, `music.cookie_file`,
+  `HEYBE_MUSIC_LIBRARY`, `HEYBE_MUSIC_COOKIE_FILE`) plus `--library` /
+  `--cookie-file` command overrides. spotDL sync passes `--audio youtube-music`
+  and `--cookie-file` when configured, with cookie paths redacted in output and
+  dry-run commands.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
@@ -62,8 +78,8 @@ All notable changes to Heybe are documented in this file.
 ### Notes
 
 - External binaries remain optional and are never installed automatically.
-- spotDL integration is limited to local version/help inspection; automatic
-  music retrieval is intentionally not implemented.
+- spotDL is user-installed; Heybe never installs it or fetches credentials on
+  your behalf.
 - Scheduling supports a deliberately small five-field cron subset and rejects
   unsupported expressions instead of generating incorrect schedules.
 - No continuously running Heybe daemon is used; systemd user timers require a

@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from heybe.core.errors import ConfigurationError
 from heybe.core.redaction import redact_mapping
@@ -18,6 +18,34 @@ from heybe.storage.toml import atomic_write_text, dumps_toml
 class MediaSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     concurrency: int = Field(default=2, ge=1, le=32)
+
+
+class MusicSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    library: str = "~/Music"
+    cookie_file: str | None = None
+
+    @field_validator("library")
+    @classmethod
+    def _validate_library(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Music library path must not be empty.")
+        if "\x00" in cleaned:
+            raise ValueError("Music library path must not contain null bytes.")
+        return cleaned
+
+    @field_validator("cookie_file")
+    @classmethod
+    def _validate_cookie_file(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if "\x00" in cleaned:
+            raise ValueError("Cookie file path must not contain null bytes.")
+        return cleaned
 
 
 class NotifySettings(BaseModel):
@@ -48,6 +76,7 @@ class ToolsSettings(BaseModel):
 class HeybeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     media: MediaSettings = Field(default_factory=MediaSettings)
+    music: MusicSettings = Field(default_factory=MusicSettings)
     notify: NotifySettings = Field(default_factory=NotifySettings)
     jobs: JobsSettings = Field(default_factory=JobsSettings)
     scripts: ScriptsSettings = Field(default_factory=ScriptsSettings)
@@ -56,6 +85,8 @@ class HeybeConfig(BaseModel):
 
 _ENV_OVERRIDES: dict[str, tuple[tuple[str, ...], str]] = {
     "HEYBE_MEDIA_CONCURRENCY": (("media", "concurrency"), "int"),
+    "HEYBE_MUSIC_LIBRARY": (("music", "library"), "str"),
+    "HEYBE_MUSIC_COOKIE_FILE": (("music", "cookie_file"), "str"),
     "HEYBE_NOTIFY_DISCORD_TIMEOUT": (("notify", "discord_timeout"), "float"),
     "HEYBE_JOBS_DEFAULT_TIMEOUT": (("jobs", "default_timeout"), "int"),
     "HEYBE_JOBS_HISTORY_RETENTION_DAYS": (("jobs", "history_retention_days"), "int"),
@@ -73,6 +104,12 @@ DEFAULT_CONFIG_TOML = """# Heybe configuration
 [media]
 # Number of media files processed concurrently.
 concurrency = 2
+
+[music]
+# Root folder for spotDL playlist folders and library-wide sync.
+library = "~/Music"
+# Optional cookies.txt exported from https://music.youtube.com for spotDL.
+# cookie_file = "~/cookies.txt"
 
 [notify]
 # HTTP timeout in seconds for Discord webhook requests.

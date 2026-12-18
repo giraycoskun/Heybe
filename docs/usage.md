@@ -49,6 +49,33 @@ heybe media subtitles extract video.mov --stream 2
 - `--dry-run` previews commands without running FFmpeg or creating files.
 - Failed or cancelled operations remove temporary output files.
 
+## Music library
+
+Playlist folders live inside `music.library` (default `~/Music`). Each playlist
+folder contains its `.spotdl` sync file, and spotDL runs with that folder as its
+working directory:
+
+```bash
+heybe music create "Road Trip" "https://open.spotify.com/playlist/..."
+heybe music sync "Road Trip"
+heybe music sync-all --dry-run
+heybe music sync-all
+```
+
+- `create` creates `<library>/<name>/<name>.spotdl` and runs the initial
+  `spotdl sync` in that folder.
+- `sync NAME` updates one playlist folder; `sync-all` recursively discovers
+  every `.spotdl` file under the library and syncs them in order.
+- Pass YouTube Music cookies with `--cookie-file PATH` (or `[music] cookie_file`
+  / `HEYBE_MUSIC_COOKIE_FILE`). Heybe passes `--cookie-file`,
+  `--audio youtube-music`, and an output template to spotDL.
+- `--library PATH` overrides the configured library for any `music` command.
+- `--dry-run` previews commands without running spotDL or creating folders.
+  Cookie paths are redacted from output, errors, and dry-run previews.
+- Format and bitrate can still be set in spotDL's own configuration file; for
+  YouTube Music Premium high-bitrate downloads, spotDL recommends `m4a` or
+  `opus` with `bitrate` set to `disable`.
+
 ## External tools
 
 ```bash

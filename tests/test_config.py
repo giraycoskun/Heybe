@@ -75,16 +75,22 @@ def test_missing_config_returns_defaults(tmp_path):
     config = load_config(tmp_path / "missing.toml", env={})
     assert config == HeybeConfig()
     assert config.media.concurrency == 2
+    assert config.music.library == "~/Music"
+    assert config.music.cookie_file is None
 
 
 def test_toml_and_env_overrides(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
-        "[media]\nconcurrency = 3\n[notify]\ndiscord_timeout = 5.0\n[tools]\nffmpeg = '/from/toml'\n",
+        "[media]\nconcurrency = 3\n"
+        "[music]\nlibrary = '/from/toml/library'\ncookie_file = '/from/toml/cookies.txt'\n"
+        "[notify]\ndiscord_timeout = 5.0\n[tools]\nffmpeg = '/from/toml'\n",
         encoding="utf-8",
     )
     config = load_config(path, env={})
     assert config.media.concurrency == 3
+    assert config.music.library == "/from/toml/library"
+    assert config.music.cookie_file == "/from/toml/cookies.txt"
     assert config.notify.discord_timeout == 5.0
     assert config.tools.ffmpeg == "/from/toml"
 
@@ -92,12 +98,16 @@ def test_toml_and_env_overrides(tmp_path):
         path,
         env={
             "HEYBE_MEDIA_CONCURRENCY": "4",
+            "HEYBE_MUSIC_LIBRARY": "/from/env/library",
+            "HEYBE_MUSIC_COOKIE_FILE": "/from/env/cookies.txt",
             "HEYBE_NOTIFY_DISCORD_TIMEOUT": "2.5",
             "HEYBE_TOOLS_FFMPEG": "/from/env",
             "HEYBE_JOBS_HISTORY_MAX_ENTRIES": "7",
         },
     )
     assert config.media.concurrency == 4
+    assert config.music.library == "/from/env/library"
+    assert config.music.cookie_file == "/from/env/cookies.txt"
     assert config.notify.discord_timeout == 2.5
     assert config.tools.ffmpeg == "/from/env"
     assert config.jobs.history_max_entries == 7
@@ -120,6 +130,12 @@ def test_invalid_config_reports_errors(tmp_path):
         load_config(bad_toml, env={})
     assert "Invalid TOML" in exc_info.value.message
 
+    empty_library = tmp_path / "empty-library.toml"
+    empty_library.write_text("[music]\nlibrary = '   '\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(empty_library, env={})
+    assert "music.library" in exc_info.value.message
+
 
 def test_unknown_config_key_is_rejected(tmp_path):
     path = tmp_path / "config.toml"
@@ -134,8 +150,21 @@ def test_config_to_toml_roundtrip():
     text = config_to_toml(config)
     parsed = tomllib.loads(text)
     assert parsed["media"]["concurrency"] == 2
+    assert parsed["music"]["library"] == "~/Music"
     assert parsed["jobs"]["log_max_bytes"] == 1_048_576
     assert config_to_dict(config)["notify"]["discord_timeout"] == 10.0
+
+
+def test_config_show_redacts_music_cookie_file(invoke, tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[music]\nlibrary = '/music'\ncookie_file = '/private/cookies.txt'\n",
+        encoding="utf-8",
+    )
+    result = invoke(["config", "show", "--json", "--config", str(config)])
+    assert result.exit_code == 0
+    assert "/private/cookies.txt" not in result.stdout
+    assert parse_json(result)["music"]["cookie_file"] == "***"
 
 
 def test_init_text_file_refuses_overwrite(tmp_path):

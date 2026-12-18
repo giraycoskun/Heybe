@@ -43,6 +43,7 @@ def test_collect_commands_shares_typer_tree_metadata():
     assert {value for _, value in group_choices()} == {
         "dev",
         "media",
+        "music",
         "files",
         "system",
         "notify",

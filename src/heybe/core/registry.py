@@ -32,6 +32,11 @@ MODULES: tuple[ModuleSpec, ...] = (
         module="heybe.modules.media",
     ),
     ModuleSpec(
+        name="music",
+        summary="Create spotDL playlist folders and synchronize your music library.",
+        module="heybe.modules.music",
+    ),
+    ModuleSpec(
         name="files",
         summary="Find large files and duplicates, and compute streaming checksums.",
         module="heybe.modules.files",

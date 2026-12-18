@@ -4,7 +4,9 @@
 
 - Python 3.13 or newer
 - [uv](https://docs.astral.sh/uv/)
-- Optional external tools, never installed automatically: FFmpeg, FFprobe, spotDL
+- Optional external tools, never installed automatically:
+  - FFmpeg and FFprobe for `heybe media`
+  - spotDL for `heybe music` (a YouTube Music `cookies.txt` is optional)
 
 ## Install
 

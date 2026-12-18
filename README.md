@@ -4,8 +4,9 @@
 
 Heybe is a modular command-line toolkit for developers and homelab users. It
 provides one consistent interface for developer utilities, local media
-processing, filesystem inspection, system reporting, notifications, custom
-scripts, external tool discovery, and native scheduled jobs.
+processing, music library synchronization, filesystem inspection, system
+reporting, notifications, custom scripts, external tool discovery, and native
+scheduled jobs.
 
 Target platforms:
 
@@ -19,6 +20,8 @@ Target platforms:
   and base64 encoding/decoding.
 - **Media utilities**: FFprobe inspection and FFmpeg conversion, compression,
   thumbnails, and subtitle extraction with batch processing and presets.
+- **Music library**: create spotDL playlist folders, sync them with YouTube
+  Music cookies, and recursively sync every `.spotdl` playlist in your library.
 - **Filesystem utilities**: read-only largest-file reporting, duplicate
   detection (grouped by size before hashing), and streaming checksums.
 - **System utilities**: disk, memory, and combined system reports with
@@ -44,8 +47,8 @@ Target platforms:
 - Python 3.13 or newer
 - [uv](https://docs.astral.sh/uv/)
 - Optional external binaries (never installed automatically):
-  - FFmpeg and FFprobe
-  - spotDL (local dependency inspection only; no music retrieval is implemented)
+  - FFmpeg and FFprobe for `heybe media`
+  - spotDL for `heybe music`
 
 ## Installation
 
@@ -125,6 +128,12 @@ heybe media compress video.mov --preset balanced
 heybe media thumbnail video.mov --at 00:00:05
 heybe media subtitles list video.mov
 heybe media subtitles extract video.mov --stream 2
+
+# Music library (spotDL is optional; install it separately)
+heybe music create "Road Trip" "https://open.spotify.com/playlist/..."
+heybe music sync "Road Trip"
+heybe music sync-all --dry-run
+heybe music sync-all
 
 # Check optional external tools
 heybe tools list
@@ -295,6 +304,26 @@ versions. Missing tools produce exit code `3` with an installation hint. Paths
 can be overridden in `config.toml` under `[tools]` or via `HEYBE_TOOLS_FFMPEG`,
 `HEYBE_TOOLS_FFPROBE`, and `HEYBE_TOOLS_SPOTDL`.
 
+## Music library
+
+`heybe music` manages spotDL playlist folders under `[music] library` (default
+`~/Music`):
+
+```bash
+heybe music create "Road Trip" "https://open.spotify.com/playlist/..."
+heybe music sync "Road Trip"
+heybe music sync-all --dry-run
+heybe music sync-all
+```
+
+`create` creates `<library>/<name>/<name>.spotdl` and runs the initial spotDL
+sync inside that folder. `sync NAME` updates one playlist folder, while
+`sync-all` discovers every folder containing `.spotdl` files and syncs them in
+order. Pass YouTube Music cookies with `--cookie-file PATH`, or configure
+`[music] cookie_file` / `HEYBE_MUSIC_COOKIE_FILE`. Heybe passes `--cookie-file`
+and `--audio youtube-music` to spotDL and redacts cookie paths from output.
+`--library PATH` and `HEYBE_MUSIC_LIBRARY` override the configured library.
+
 ## Development
 
 ```bash
@@ -325,6 +354,7 @@ src/heybe/
     modules/
         dev/               # secrets, UUIDs, timestamps, JSON, base64
         media/             # FFmpeg/FFprobe operations
+        music/             # spotDL playlist folders and library sync
         files/             # largest, duplicates, checksums
         system/            # disk, memory, report
         notify/            # notification service and CLI

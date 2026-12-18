@@ -11,7 +11,7 @@ src/heybe/
   core/               # errors, redaction, paths, config, runtime, process,
                       # registry, Typer helpers, completion, clock
   modules/
-    dev/ media/ files/ system/ notify/ scripts/ jobs/ tools/ config/
+    dev/ media/ music/ files/ system/ notify/ scripts/ jobs/ tools/ config/
   integrations/       # FFmpeg, FFprobe, spotDL, Discord adapters
   scheduler/          # cron subset, systemd and launchd backends
   storage/            # TOML writer, SQLite history
@@ -57,8 +57,10 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
   group.
 - **Integrations:** `integrations/base.py` provides `BinaryToolAdapter` for
   optional binaries (discovery, version inspection). FFmpeg/FFprobe and spotDL
-  adapters build on it. Notifications use a `NotificationProvider` protocol with
-  `DiscordProvider` as the first implementation.
+  adapters build on it; the spotDL adapter builds shell-free `sync` commands for
+  playlist creation and library updates. Notifications use a
+  `NotificationProvider` protocol with `DiscordProvider` as the first
+  implementation.
 - **Scheduling:** `scheduler/cron.py` parses only minute intervals, daily and
   weekly five-field expressions. Backends produce a sync plan of file actions
   and pre/post commands, compare content for idempotency, and manage only
@@ -73,6 +75,9 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
 - No daemon; scheduling delegates to native OS facilities.
 - Media operations write hidden temporary files and rename atomically on
   success, preventing partial outputs and accidental overwrites.
+- Music library sync delegates playlist state to spotDL `.spotdl` files and
+  runs spotDL inside each playlist folder with a fixed output template so
+  downloads, removals, and renames stay within that folder.
 - Heavy or optional libraries (`httpx`, `psutil`, `questionary`, Rich renderers)
   are imported lazily where practical.
 

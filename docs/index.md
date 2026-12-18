@@ -15,9 +15,9 @@ hide:
   <span class="badge">uv</span>
 </p>
 
-One focused CLI for developer utilities, local media processing, filesystem
-inspection, system reports, notifications, custom scripts, external tool
-discovery, and native scheduled jobs.
+One focused CLI for developer utilities, local media processing, music library
+synchronization, filesystem inspection, system reports, notifications, custom
+scripts, external tool discovery, and native scheduled jobs.
 
 [Get started](getting-started.md){ .md-button .md-button--primary }
 [Browse commands](usage.md){ .md-button }
@@ -29,11 +29,11 @@ discovery, and native scheduled jobs.
     Generate secrets, UUIDs and timestamps, format JSON and base64, inspect
     disks and memory, and find large files, duplicates or checksums.
 
-- :material-filmstrip: **Local media**
+- :material-filmstrip: **Local media and music**
 
     Inspect, convert, compress and thumbnail local media with FFmpeg, extract
-    subtitles, process batches concurrently, and preview everything with
-    `--dry-run`.
+    subtitles, and create or sync spotDL playlist folders with YouTube Music
+    cookies. Preview everything with `--dry-run`.
 
 - :material-bell-ring: **Notifications and scripts**
 

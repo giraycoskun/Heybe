@@ -35,6 +35,7 @@ def test_root_help_lists_global_options_and_groups(invoke):
     for group in (
         "dev",
         "media",
+        "music",
         "files",
         "system",
         "notify",
@@ -64,6 +65,7 @@ def test_no_arguments_with_json_emits_machine_help(invoke):
     assert {
         "dev",
         "media",
+        "music",
         "files",
         "system",
         "notify",

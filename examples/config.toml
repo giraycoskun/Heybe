@@ -5,6 +5,12 @@
 # Number of media files processed concurrently.
 concurrency = 2
 
+[music]
+# Root folder for spotDL playlist folders and library-wide sync.
+library = "~/Music"
+# Optional cookies.txt exported from https://music.youtube.com for spotDL.
+# cookie_file = "~/cookies.txt"
+
 [notify]
 # HTTP timeout in seconds for Discord webhook requests.
 discord_timeout = 10.0

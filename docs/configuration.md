@@ -31,6 +31,10 @@ respected. Use `heybe config path --all` to inspect resolved paths.
 [media]
 concurrency = 2
 
+[music]
+library = "~/Music"
+# cookie_file = "~/cookies.txt"
+
 [notify]
 discord_timeout = 10.0
 
@@ -52,6 +56,8 @@ default_timeout = 300
 | Key | Default | Environment override |
 | --- | --- | --- |
 | `media.concurrency` | `2` (1–32) | `HEYBE_MEDIA_CONCURRENCY` |
+| `music.library` | `~/Music` | `HEYBE_MUSIC_LIBRARY` |
+| `music.cookie_file` | unset | `HEYBE_MUSIC_COOKIE_FILE` |
 | `notify.discord_timeout` | `10.0` (seconds) | `HEYBE_NOTIFY_DISCORD_TIMEOUT` |
 | `jobs.default_timeout` | `300` (seconds) | `HEYBE_JOBS_DEFAULT_TIMEOUT` |
 | `jobs.history_retention_days` | `30` | `HEYBE_JOBS_HISTORY_RETENTION_DAYS` |
@@ -108,6 +114,9 @@ exit `2` with the offending key in the error.
 - Sensitive option names and assignments, webhook URLs, authorization headers,
   bearer tokens, URL credentials and query-string secrets are masked in errors,
   logs, history, script/job configuration output and dry-run previews.
+- `music.cookie_file` points to a Netscape `cookies.txt` exported for
+  `https://music.youtube.com`; the path is passed to spotDL but masked in
+  Heybe output and dry-run commands.
 - Keep literal credentials out of TOML files.
 
 See [examples](https://github.com/giraycoskun/Heybe/tree/dev/examples) for job
