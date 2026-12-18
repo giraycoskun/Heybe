@@ -136,6 +136,12 @@ def test_invalid_config_reports_errors(tmp_path):
         load_config(empty_library, env={})
     assert "music.library" in exc_info.value.message
 
+    empty_tool = tmp_path / "empty-tool.toml"
+    empty_tool.write_text("[tools]\nffmpeg = '   '\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(empty_tool, env={})
+    assert "tools.ffmpeg" in exc_info.value.message
+
 
 def test_unknown_config_key_is_rejected(tmp_path):
     path = tmp_path / "config.toml"
@@ -315,6 +321,152 @@ def test_config_show_with_custom_path(invoke, tmp_path):
     result = invoke(["config", "show", "--json", "--config", str(custom)])
     assert result.exit_code == 0
     assert parse_json(result)["scripts"]["default_timeout"] == 42
+
+
+def test_config_set_and_unset_update_file(invoke, app_paths, tmp_path):
+    music = tmp_path / "music"
+    result = invoke(["config", "set", "music.library", str(music)])
+    assert result.exit_code == 0, result.stderr
+    assert "Set music.library" in result.stdout
+
+    raw = tomllib.loads(app_paths.config_file.read_text(encoding="utf-8"))
+    assert raw["music"]["library"] == str(music)
+
+    assert invoke(["config", "set", "tools.ffmpeg", "/opt/ffmpeg"]).exit_code == 0
+    assert invoke(["config", "set", "media.concurrency", "4"]).exit_code == 0
+    assert invoke(["config", "set", "notify.discord_timeout", "2.5"]).exit_code == 0
+    raw = tomllib.loads(app_paths.config_file.read_text(encoding="utf-8"))
+    assert raw["tools"]["ffmpeg"] == "/opt/ffmpeg"
+    assert raw["media"]["concurrency"] == 4
+    assert isinstance(raw["media"]["concurrency"], int)
+    assert raw["notify"]["discord_timeout"] == 2.5
+
+    shown = parse_json(invoke(["config", "show", "--json"]))
+    assert shown["music"]["library"] == str(music)
+    assert shown["tools"]["ffmpeg"] == "/opt/ffmpeg"
+
+    unchanged = parse_json(invoke(["config", "set", "music.library", str(music), "--json"]))
+    assert unchanged["changed"] is False
+
+    unset = invoke(["config", "unset", "tools.ffmpeg"])
+    assert unset.exit_code == 0, unset.stderr
+    assert "Unset tools.ffmpeg" in unset.stdout
+    raw = tomllib.loads(app_paths.config_file.read_text(encoding="utf-8"))
+    assert "ffmpeg" not in raw.get("tools", {})
+
+    again = parse_json(invoke(["config", "unset", "tools.ffmpeg", "--json"]))
+    assert again["changed"] is False
+    assert again["previous"] is None
+
+    removed = invoke(["config", "unset", "music.library"])
+    assert removed.exit_code == 0, removed.stderr
+    raw = tomllib.loads(app_paths.config_file.read_text(encoding="utf-8"))
+    assert "library" not in raw.get("music", {})
+    assert parse_json(invoke(["config", "show", "--json"]))["music"]["library"] == "~/Music"
+
+
+def test_config_set_validation_errors(invoke, app_paths):
+    unknown = invoke(["config", "set", "music.volume", "80"])
+    assert unknown.exit_code == 2
+    assert "Unknown configuration key" in unknown.stderr
+    assert "music.library" in unknown.stderr
+    assert not app_paths.config_file.exists()
+
+    invalid = invoke(["config", "set", "media.concurrency", "999"])
+    assert invalid.exit_code == 2
+    assert "media.concurrency" in invalid.stderr
+    assert not app_paths.config_file.exists()
+
+    empty = invoke(["config", "set", "music.library", "   "])
+    assert empty.exit_code == 2
+    assert "must not be empty" in empty.stderr
+
+    empty_tool = invoke(["config", "set", "tools.ffmpeg", "  "])
+    assert empty_tool.exit_code == 2
+    assert "must not be empty" in empty_tool.stderr
+
+    null_byte = invoke(["config", "set", "music.library", "bad\x00value"])
+    assert null_byte.exit_code == 2
+    assert "null bytes" in null_byte.stderr
+
+    unknown_unset = invoke(["config", "unset", "music.volume"])
+    assert unknown_unset.exit_code == 2
+    assert "Unknown configuration key" in unknown_unset.stderr
+
+    app_paths.config_file.parent.mkdir(parents=True, exist_ok=True)
+    app_paths.config_file.write_text("[media]\nconcurrency = 3\n", encoding="utf-8")
+    rejected = invoke(["config", "set", "media.concurrency", "0"])
+    assert rejected.exit_code == 2
+    raw = tomllib.loads(app_paths.config_file.read_text(encoding="utf-8"))
+    assert raw["media"]["concurrency"] == 3
+
+    app_paths.config_file.write_text("[music\n", encoding="utf-8")
+    malformed = invoke(["config", "set", "music.library", "/tmp/music"])
+    assert malformed.exit_code == 2
+    assert "Invalid TOML" in malformed.stderr
+
+
+def test_config_set_dry_run_and_secret_redaction(invoke, app_paths, tmp_path):
+    cookie = tmp_path / "private" / "cookies.txt"
+    cookie_text = str(cookie)
+    config_path = app_paths.config_file
+
+    dry = invoke(["config", "set", "music.cookie_file", cookie_text, "--dry-run", "--json"])
+    assert dry.exit_code == 0, dry.stderr
+    payload = parse_json(dry)
+    assert payload == {
+        "operation": "set",
+        "key": "music.cookie_file",
+        "value": "***",
+        "previous": None,
+        "changed": True,
+        "path": str(config_path),
+        "dry_run": True,
+    }
+    assert cookie_text not in dry.stdout
+    assert not config_path.exists()
+
+    human_dry = invoke(["config", "set", "music.library", "/tmp/music", "--dry-run"])
+    assert human_dry.exit_code == 0, human_dry.stderr
+    assert '[dry-run] Would set music.library = "/tmp/music"' in human_dry.stdout
+    assert not config_path.exists()
+
+    actual = invoke(["config", "set", "music.cookie_file", cookie_text, "--json"])
+    assert actual.exit_code == 0, actual.stderr
+    assert parse_json(actual)["value"] == "***"
+    assert cookie_text not in actual.stdout
+    raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    assert raw["music"]["cookie_file"] == cookie_text
+
+    same = invoke(["config", "set", "music.cookie_file", cookie_text])
+    assert same.exit_code == 0, same.stderr
+    assert cookie_text not in same.stdout
+    assert "***" in same.stdout
+
+    dry_unset = invoke(["config", "unset", "music.cookie_file", "--dry-run", "--json"])
+    assert dry_unset.exit_code == 0, dry_unset.stderr
+    unset_payload = parse_json(dry_unset)
+    assert unset_payload["previous"] == "***"
+    assert cookie_text not in dry_unset.stdout
+    raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    assert raw["music"]["cookie_file"] == cookie_text
+
+    actual_unset = invoke(["config", "unset", "music.cookie_file", "--json"])
+    assert actual_unset.exit_code == 0, actual_unset.stderr
+    unset_payload = parse_json(actual_unset)
+    assert unset_payload["previous"] == "***"
+    assert unset_payload["changed"] is True
+    assert cookie_text not in actual_unset.stdout
+    raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    assert "cookie_file" not in raw.get("music", {})
+
+
+def test_config_set_custom_config_path(invoke, tmp_path):
+    custom = tmp_path / "custom.toml"
+    result = invoke(["config", "set", "music.library", "/custom/music", "--config", str(custom)])
+    assert result.exit_code == 0, result.stderr
+    raw = tomllib.loads(custom.read_text(encoding="utf-8"))
+    assert raw["music"]["library"] == "/custom/music"
 
 
 def test_examples_config_is_valid():

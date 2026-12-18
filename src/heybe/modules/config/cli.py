@@ -1,21 +1,56 @@
 """CLI definitions for configuration management."""
 
+import json
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from heybe.core.runtime import Runtime
 from heybe.core.typer_utils import execute_action, new_group, runtime_from_context
 from heybe.modules.config.service import (
+    ConfigChange,
     edit_config,
     init_config_files,
+    set_config_value,
     show_config,
+    unset_config_value,
     validate_config,
 )
 
 
+def _format_config_value(value: object) -> str:
+    if value is None:
+        return "unset"
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def _emit_config_change(runtime: Runtime, change: ConfigChange) -> None:
+    payload = change.to_dict()
+    if runtime.json_output:
+        runtime.output.emit_json(payload)
+        return
+    if change.operation == "set":
+        display = _format_config_value(payload["value"])
+        if not change.changed:
+            runtime.output.line(f"{change.key} is already {display}.")
+        elif runtime.dry_run:
+            runtime.output.line(f"[dry-run] Would set {change.key} = {display} in {change.path}")
+        else:
+            runtime.output.success(f"Set {change.key} = {display} in {change.path}")
+        return
+    if not change.changed:
+        runtime.output.line(f"{change.key} is already unset.")
+    elif runtime.dry_run:
+        runtime.output.line(f"[dry-run] Would unset {change.key} in {change.path}")
+    else:
+        runtime.output.success(f"Unset {change.key} in {change.path}")
+
+
 def _create_app() -> typer.Typer:
-    app = new_group("config", "Inspect, validate, initialize, and edit Heybe configuration.")
+    app = new_group("config", "Configure, inspect, validate, initialize, and edit Heybe settings.")
 
     @app.command("init")
     def config_init(
@@ -78,6 +113,50 @@ def _create_app() -> typer.Typer:
             runtime.output.emit_json(data)
         else:
             runtime.output.raw_stdout(toml_text)
+
+    @app.command("set")
+    def config_set(
+        ctx: typer.Context,
+        key: Annotated[
+            str,
+            typer.Argument(
+                help="Dotted key, for example music.library, music.cookie_file, or tools.ffmpeg."
+            ),
+        ],
+        value: Annotated[
+            str,
+            typer.Argument(help="New value. Use 'heybe config unset KEY' to reset a setting."),
+        ],
+    ) -> None:
+        """Set a configuration value in config.toml."""
+
+        runtime = runtime_from_context(ctx)
+        change = execute_action(
+            runtime,
+            lambda: set_config_value(
+                runtime.paths.config_file, key, value, dry_run=runtime.dry_run
+            ),
+        )
+        _emit_config_change(runtime, change)
+
+    @app.command("unset")
+    def config_unset(
+        ctx: typer.Context,
+        key: Annotated[
+            str,
+            typer.Argument(
+                help="Dotted key to reset, for example music.cookie_file or tools.spotdl."
+            ),
+        ],
+    ) -> None:
+        """Remove a configuration setting so its default applies."""
+
+        runtime = runtime_from_context(ctx)
+        change = execute_action(
+            runtime,
+            lambda: unset_config_value(runtime.paths.config_file, key, dry_run=runtime.dry_run),
+        )
+        _emit_config_change(runtime, change)
 
     @app.command("validate")
     def config_validate(ctx: typer.Context) -> None:

@@ -4,11 +4,11 @@
 | --- | --- |
 | `Required executable '...' was not found` | Optional tool is not on `PATH`. Install it or set its path in `[tools]` or `HEYBE_TOOLS_*`; check with `heybe tools doctor`. |
 | `Output file already exists` | Pass `--overwrite` or choose another `--output` path. Heybe never overwrites media outputs by default. |
-| Music library does not exist | Create the folder or set `[music] library`, `HEYBE_MUSIC_LIBRARY`, or `--library`. `music create` creates the library when needed. |
+| Music library does not exist | Create the folder or set `music.library` with `heybe config set music.library PATH`, `HEYBE_MUSIC_LIBRARY`, or `--library`. `music create` creates the library when needed. |
 | Playlist folder already exists | Update it with `heybe music sync NAME` or choose a different playlist name. |
-| Cookie file does not exist | Export a Netscape `cookies.txt` from `https://music.youtube.com` and set `[music] cookie_file`, `HEYBE_MUSIC_COOKIE_FILE`, or `--cookie-file`. |
+| Cookie file does not exist | Export a Netscape `cookies.txt` from `https://music.youtube.com` and set `music.cookie_file` with `heybe config set music.cookie_file PATH`, `HEYBE_MUSIC_COOKIE_FILE`, or `--cookie-file`. |
 | `spotDL exited with code ...` | Check `heybe tools doctor`, refresh the YouTube Music cookie file, and verify network access. Use `heybe music sync-all --dry-run --verbose` to inspect commands. |
-| Configuration error | Run `heybe config validate`; the error names the file and offending key. Missing config files use defaults. |
+| Configuration error | Run `heybe config validate`; the error names the file and offending key. Use `heybe config set KEY VALUE` to fix a value, or `heybe config unset KEY` to reset it. Missing config files use defaults. |
 | `config edit` refuses to run | Set `$VISUAL` or `$EDITOR`; `--no-input` and `--json` block interactive editors (use `--dry-run` to preview). |
 | Discord webhook not configured | Export `HEYBE_DISCORD_WEBHOOK_URL` or `DISCORD_WEBHOOK_URL`. Use `--dry-run` to preview, `heybe notify providers` to check status. |
 | Discord HTTP 429 | Webhook is rate-limited; wait for the retry delay reported in the error. |

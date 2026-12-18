@@ -42,6 +42,9 @@ def test_collect_commands_shares_typer_tree_metadata():
     required = [param.display_name for param in extract.params if param.required]
     assert "INPUT" in required
     assert "--stream" in required
+    config_commands = {command.path for command in tree["config"]}
+    assert ("set",) in config_commands
+    assert ("unset",) in config_commands
 
 
 def test_ascii_logo_and_detail_canvas():
@@ -229,6 +232,37 @@ def test_tui_returns_selected_command_arguments():
 
     result = asyncio.run(scenario())
     assert result == ["media", "subtitles", "extract", "video.mov", "--stream", "2"]
+
+
+def test_tui_returns_config_set_arguments():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            search = tui.query_one("#search", Input)
+            search.value = "config set"
+            await pilot.pause()
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("config", "set")
+            arg_input = tui.query_one("#arg-input", Input)
+            assert "KEY" in arg_input.placeholder
+            assert "VALUE" in arg_input.placeholder
+
+            await pilot.press("enter")
+            await pilot.pause()
+            assert tui.focused is arg_input
+            arg_input.value = "music.library /tmp/music"
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+        return tui.return_value
+
+    assert asyncio.run(scenario()) == [
+        "config",
+        "set",
+        "music.library",
+        "/tmp/music",
+    ]
 
 
 def test_tui_empty_search_and_back_to_commands():

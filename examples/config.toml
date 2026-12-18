@@ -1,5 +1,6 @@
 # Heybe example configuration
-# Copy this file to ~/.config/heybe/config.toml (or use `heybe config init`).
+# Copy this file to ~/.config/heybe/config.toml, or use `heybe config init` and
+# `heybe config set KEY VALUE`.
 
 [media]
 # Number of media files processed concurrently.

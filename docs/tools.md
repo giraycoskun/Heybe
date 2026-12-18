@@ -63,6 +63,15 @@ ffprobe = "/usr/local/bin/ffprobe"
 spotdl = "/usr/local/bin/spotdl"
 ```
 
+Or configure them from the CLI or [Terminal UI](tui.md):
+
+```bash
+heybe config set tools.ffmpeg /usr/local/bin/ffmpeg
+heybe config set tools.ffprobe /usr/local/bin/ffprobe
+heybe config set tools.spotdl /usr/local/bin/spotdl
+heybe config unset tools.spotdl   # return to PATH lookup
+```
+
 Environment overrides are `HEYBE_TOOLS_FFMPEG`, `HEYBE_TOOLS_FFPROBE`, and
 `HEYBE_TOOLS_SPOTDL`, following CLI/config precedence in
 [Configuration](configuration.md). See [Media](media.md) and

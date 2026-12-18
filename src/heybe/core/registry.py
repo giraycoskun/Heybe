@@ -68,7 +68,7 @@ MODULES: tuple[ModuleSpec, ...] = (
     ),
     ModuleSpec(
         name="config",
-        summary="Inspect, validate, initialize, and edit Heybe configuration.",
+        summary="Configure, inspect, validate, initialize, and edit Heybe settings.",
         module="heybe.modules.config",
     ),
 )

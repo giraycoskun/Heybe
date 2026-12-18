@@ -53,6 +53,7 @@ uv tool install --force .
 heybe                       # full-screen terminal UI in a terminal
 heybe --help                # command and option overview
 heybe config init          # create ~/.config/heybe/config.toml
+heybe config set music.library ~/Music  # update a setting
 heybe config show          # show effective configuration
 ```
 

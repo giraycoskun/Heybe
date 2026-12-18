@@ -19,6 +19,17 @@ library = "~/Music"
 
 CLI options override environment variables, which override `config.toml`.
 
+Configure these values without editing TOML:
+
+```bash
+heybe config set music.library ~/Music
+heybe config set music.cookie_file ~/cookies.txt
+heybe config unset music.cookie_file
+```
+
+Both commands are also available from the [Terminal UI](tui.md) by searching
+for `config set` or `config unset`.
+
 Playlist folders live inside the library as `<library>/<name>/`; each folder
 holds its `.spotdl` sync file. Every spotDL invocation runs with that playlist
 folder as its working directory and uses the output template

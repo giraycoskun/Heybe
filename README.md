@@ -43,6 +43,7 @@ automatically. Check them with `heybe tools doctor`.
 ```bash
 heybe                       # full-screen terminal UI
 heybe config init           # create ~/.config/heybe/config.toml
+heybe config set music.library ~/Music
 heybe dev secret --bytes 32
 heybe --json system report
 heybe files largest ~/Downloads --limit 10
@@ -66,7 +67,7 @@ heybe jobs validate
 | [Scheduled jobs](https://giraycoskun.github.io/Heybe/jobs/) | `jobs.toml`, native timers, history, logs, locking |
 | [External tools](https://giraycoskun.github.io/Heybe/tools/) | FFmpeg, FFprobe, and spotDL discovery and versions |
 | [Terminal UI](https://giraycoskun.github.io/Heybe/tui/) | Searchable command browser, argument preview, key bindings |
-| [Configuration](https://giraycoskun.github.io/Heybe/configuration/) | XDG paths, settings, overrides, config commands |
+| [Configuration](https://giraycoskun.github.io/Heybe/configuration/) | XDG paths, settings, overrides, config set/unset |
 
 Project guides: [Architecture](https://giraycoskun.github.io/Heybe/architecture/),
 [Next release notes (draft)](https://giraycoskun.github.io/Heybe/release-notes/0.2.0/),

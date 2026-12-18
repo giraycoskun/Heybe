@@ -43,7 +43,7 @@ Each module has its own page with commands, options, examples, and JSON output.
 | [Scheduled jobs](jobs.md) | `jobs.toml`, native timers, history, logs, locking |
 | [External tools](tools.md) | FFmpeg, FFprobe, and spotDL discovery and versions |
 | [Terminal UI](tui.md) | Searchable command browser, argument preview, key bindings |
-| [Configuration](configuration.md) | XDG paths, settings, environment overrides, config commands |
+| [Configuration](configuration.md) | XDG paths, settings, environment overrides, config set/unset |
 
 ## Quick start
 

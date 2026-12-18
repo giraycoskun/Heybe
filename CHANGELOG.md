@@ -15,6 +15,11 @@ Planned version: `0.2.0`. Draft release notes are in
   argument placeholders, shell-style argument input, live command preview, and
   dispatch through the normal CLI after exit.
 - Kilim logo rendered as dim ASCII art behind the command detail pane.
+- `config set KEY VALUE` and `config unset KEY` commands for validated updates
+  to settings such as `music.library`, `music.cookie_file`, `media.concurrency`,
+  and `tools.ffmpeg` / `tools.ffprobe` / `tools.spotdl`; both commands appear
+  in the TUI command browser and support dry-run, JSON output, and redaction
+  for sensitive values.
 - Dedicated [Terminal UI](docs/tui.md) documentation page and draft `0.2.0`
   release notes.
 

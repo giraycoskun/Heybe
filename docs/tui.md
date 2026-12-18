@@ -79,5 +79,20 @@ arguments through the normal CLI, so output modes, error handling, exit codes,
 and terminal-restoring commands such as `heybe config edit` behave the same as
 when invoked directly. Cancelling with `Ctrl+C` exits with status `130`.
 
+## Configuration
+
+The `config set` and `config unset` commands are available from the command
+browser. Search for `config set`, focus the arguments input, and enter a dotted
+key and value:
+
+```text
+music.library ~/Music
+music.cookie_file ~/cookies.txt
+tools.ffmpeg /usr/local/bin/ffmpeg
+```
+
+Use `config unset KEY` to reset a setting to its default or PATH lookup. See
+[Configuration](configuration.md) for all keys.
+
 Textual is imported only when the TUI launches, so normal CLI commands do not
 pay its startup cost.

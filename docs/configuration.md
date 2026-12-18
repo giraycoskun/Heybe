@@ -94,6 +94,15 @@ heybe config init --jobs --scripts   # also create jobs.toml / scripts.toml
 heybe config init --all --force      # initialize or overwrite all files
 heybe config show                     # effective config as TOML
 heybe config show --json              # effective config as JSON
+heybe config set music.library ~/Music
+heybe config set music.cookie_file ~/cookies.txt
+heybe config set tools.ffmpeg /usr/local/bin/ffmpeg
+heybe config set tools.ffprobe /usr/local/bin/ffprobe
+heybe config set tools.spotdl /usr/local/bin/spotdl
+heybe config set media.concurrency 4
+heybe config set music.library ~/Music --dry-run
+heybe config unset music.cookie_file
+heybe config unset tools.spotdl
 heybe config validate                 # validate config.toml
 heybe config path                     # config file path
 heybe config path --all               # all resolved paths
@@ -104,6 +113,15 @@ Existing files are not overwritten unless `--force` is passed. `config edit`
 refuses to launch an interactive editor with `--no-input` or `--json` (unless
 `--dry-run` previews the command). Invalid TOML, unknown keys and bad values
 exit `2` with the offending key in the error.
+
+`config set KEY VALUE` accepts any dotted key from the settings table above,
+validates the value with the same schema used at load time, creates
+`config.toml` when needed, and writes atomically. `config unset KEY` removes a
+setting so its built-in default or PATH lookup applies. Both commands support
+`--dry-run`, `--json`, and `--config PATH`, and sensitive values such as
+`music.cookie_file` are redacted from output. `config set` writes normalized
+TOML, so comments in an existing `config.toml` are not preserved. Environment
+variables still take precedence over values written to `config.toml`.
 
 ## Secrets and redaction
 

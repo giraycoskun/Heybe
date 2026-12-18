@@ -72,6 +72,18 @@ class ToolsSettings(BaseModel):
     ffprobe: str | None = None
     spotdl: str | None = None
 
+    @field_validator("ffmpeg", "ffprobe", "spotdl")
+    @classmethod
+    def _validate_tool_path(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Tool path must not be empty.")
+        if "\x00" in cleaned:
+            raise ValueError("Tool path must not contain null bytes.")
+        return cleaned
+
 
 class HeybeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -99,7 +111,8 @@ _ENV_OVERRIDES: dict[str, tuple[tuple[str, ...], str]] = {
 }
 
 DEFAULT_CONFIG_TOML = """# Heybe configuration
-# Values below are the built-in defaults. Edit and run `heybe config validate`.
+# Values below are the built-in defaults. Edit and run `heybe config validate`,
+# or update individual keys with `heybe config set KEY VALUE`.
 
 [media]
 # Number of media files processed concurrently.
@@ -192,23 +205,40 @@ def _env_value(raw: str, value_type: str) -> Any:
     return raw
 
 
+def load_config_data(path: Path) -> dict[str, Any]:
+    """Load raw TOML configuration data without applying environment overrides."""
+
+    if not path.exists():
+        return {}
+    if not path.is_file():
+        raise ConfigurationError(f"Configuration path is not a file: {path}")
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigurationError(f"Invalid TOML in {path}: {exc}") from exc
+    except OSError as exc:
+        raise ConfigurationError(f"Could not read configuration {path}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ConfigurationError(f"Configuration root must be a table: {path}")
+    return dict(raw)
+
+
+def validate_config_data(data: Mapping[str, Any], *, source: str) -> HeybeConfig:
+    """Validate configuration mapping data and raise a clear Heybe error."""
+
+    try:
+        return HeybeConfig.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigurationError(
+            f"Invalid configuration in {source}: {_format_pydantic_errors(exc)}"
+        ) from exc
+
+
 def load_config(path: Path, env: Mapping[str, str] | None = None) -> HeybeConfig:
     """Load TOML config, apply environment overrides, and validate."""
 
     env = os.environ if env is None else env
-    data: dict[str, Any] = {}
-    if path.exists():
-        if not path.is_file():
-            raise ConfigurationError(f"Configuration path is not a file: {path}")
-        try:
-            raw = tomllib.loads(path.read_text(encoding="utf-8"))
-        except tomllib.TOMLDecodeError as exc:
-            raise ConfigurationError(f"Invalid TOML in {path}: {exc}") from exc
-        except OSError as exc:
-            raise ConfigurationError(f"Could not read configuration {path}: {exc}") from exc
-        if not isinstance(raw, dict):
-            raise ConfigurationError(f"Configuration root must be a table: {path}")
-        data = dict(raw)
+    data = load_config_data(path)
 
     for env_name, (keys, value_type) in _ENV_OVERRIDES.items():
         if env_name not in env:
@@ -222,13 +252,8 @@ def load_config(path: Path, env: Mapping[str, str] | None = None) -> HeybeConfig
             raise ConfigurationError(f"{env_name}: {exc.message}") from exc
         _set_nested(data, keys, value)
 
-    try:
-        return HeybeConfig.model_validate(data)
-    except ValidationError as exc:
-        raise ConfigurationError(
-            f"Invalid configuration in {path if path.exists() else 'environment'}: "
-            f"{_format_pydantic_errors(exc)}"
-        ) from exc
+    source = str(path) if path.exists() else "environment"
+    return validate_config_data(data, source=source)
 
 
 def config_to_dict(config: HeybeConfig) -> dict[str, Any]:
