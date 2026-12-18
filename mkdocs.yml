@@ -1,9 +1,10 @@
 site_name: Heybe
 site_description: A personal toolkit for everyday commands and automation.
 site_url: https://giraycoskun.github.io/Heybe/
+copyright: Copyright &copy; 2026 Giray Coşkun · MIT License
 repo_url: https://github.com/giraycoskun/Heybe
 repo_name: giraycoskun/Heybe
-edit_uri: edit/dev/docs/
+edit_uri: edit/main/docs/
 
 theme:
   name: material
@@ -75,9 +76,17 @@ extra:
 nav:
   - Home: index.md
   - Getting started: getting-started.md
-  - Usage: usage.md
-  - Configuration: configuration.md
-  - Scheduling: scheduling.md
+  - Commands:
+      - Developer utilities: dev.md
+      - Media: media.md
+      - Music library: music.md
+      - Filesystem: files.md
+      - System: system.md
+      - Notifications: notify.md
+      - Custom scripts: scripts.md
+      - Scheduled jobs: jobs.md
+      - External tools: tools.md
+      - Configuration: configuration.md
   - Development:
       - Architecture: architecture.md
       - Adding a command: adding-a-command.md

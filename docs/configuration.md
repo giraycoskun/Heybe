@@ -69,7 +69,7 @@ default_timeout = 300
 | `tools.spotdl` | PATH lookup | `HEYBE_TOOLS_SPOTDL` |
 
 Unknown keys are rejected. A copyable example is in
-[examples/config.toml](https://github.com/giraycoskun/Heybe/blob/dev/examples/config.toml).
+[examples/config.toml](https://github.com/giraycoskun/Heybe/blob/main/examples/config.toml).
 
 ## Global environment flags
 
@@ -119,5 +119,9 @@ exit `2` with the offending key in the error.
   Heybe output and dry-run commands.
 - Keep literal credentials out of TOML files.
 
-See [examples](https://github.com/giraycoskun/Heybe/tree/dev/examples) for job
-and script file examples.
+See [examples](https://github.com/giraycoskun/Heybe/tree/main/examples) for job
+and script file examples. Module-specific commands are documented in
+[Developer utilities](dev.md), [Media](media.md), [Music library](music.md),
+[Filesystem](files.md), [System](system.md), [Notifications](notify.md),
+[Custom scripts](scripts.md), [Scheduled jobs](jobs.md), and
+[External tools](tools.md).

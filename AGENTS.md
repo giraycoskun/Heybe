@@ -73,13 +73,18 @@ to format.
 
 ## Documentation
 
-Docs are built with MkDocs Material (`mkdocs.yml`, `docs/`). Update
-`README.md`, `CHANGELOG.md`, relevant `docs/*.md`, and `examples/*.toml` when
-behavior changes; keep pages short and verify with `uv run mkdocs build --strict`.
-`docs/adding-a-command.md` is the reference for adding modules and adapters.
+Docs are built with MkDocs Material (`mkdocs.yml`, `docs/`). Keep `README.md`
+short and put command/module details on per-module docs pages (`dev.md`,
+`media.md`, `music.md`, `files.md`, `system.md`, `notify.md`, `scripts.md`,
+`jobs.md`, `tools.md`, `configuration.md`). Update `CHANGELOG.md` and
+`examples/*.toml` when behavior changes; verify with
+`uv run mkdocs build --strict`. `docs/adding-a-command.md` is the reference for
+adding modules and adapters.
 
 ## Publishing
 
 PyPI releases use `.github/workflows/publish.yml` with Trusted Publishing. The
-pushed tag (`vX.Y.Z`) must match `project.version` in `pyproject.toml`. Do not
-push release tags or publish packages without explicit approval.
+pushed tag (`vX.Y.Z`) must match `project.version` in `pyproject.toml`.
+Documentation deploys to GitHub Pages from `main` through
+`.github/workflows/docs.yml`. Do not push release tags or publish packages
+without explicit approval.

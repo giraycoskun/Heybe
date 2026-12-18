@@ -137,7 +137,7 @@ default_timeout = 300
 """
 
 DEFAULT_JOBS_TOML = """# Heybe scheduled jobs
-# Define jobs under [jobs.<name>] tables. See docs/scheduling.md.
+# Define jobs under [jobs.<name>] tables. See docs/jobs.md.
 # Example:
 #
 # [jobs.disk-report]

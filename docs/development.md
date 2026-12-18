@@ -30,14 +30,15 @@ Format code with `uv run ruff format .`.
 
 Documentation is built with MkDocs Material. Configuration lives in
 `mkdocs.yml`, pages in `docs/`, and theme assets in `docs/assets/` and
-`docs/stylesheets/`.
+`docs/stylesheets/`. Keep `README.md` short and put command details on each
+module's own docs page.
 
 ```bash
 uv run mkdocs serve -a 127.0.0.1:8000   # live preview
 uv run mkdocs build --strict            # verify build
 ```
 
-Keep pages concise and update docs, examples and `CHANGELOG.md` with behavior
+Update the relevant module page, examples, and `CHANGELOG.md` with behavior
 changes.
 
 ## Conventions
@@ -66,15 +67,21 @@ project `heybe`: owner `giraycoskun`, repository `Heybe`, workflow
 `publish.yml`, environment `pypi`.
 
 For each release, update the version in `pyproject.toml` and `CHANGELOG.md`,
-run the checks, commit and push to `dev`, then push the matching tag:
+run the checks, commit and push to `dev`, fast-forward `main`, then push the
+matching tag:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 The workflow verifies the tag, runs tests, builds the wheel and sdist,
 smoke-tests both distributions, and publishes to PyPI.
+
+Documentation is deployed to GitHub Pages by `.github/workflows/docs.yml` on
+every push to `main` (and manually via `workflow_dispatch`). The workflow builds
+with `mkdocs build --strict`, uploads the Pages artifact, and deploys through
+the `github-pages` environment.
 
 ## Tests
 
@@ -91,5 +98,5 @@ smoke-tests both distributions, and publishes to PyPI.
 
 See [Adding a command](adding-a-command.md) for extension recipes and the
 [Architecture](architecture.md) overview. The repository also contains
-[CONTRIBUTING.md](https://github.com/giraycoskun/Heybe/blob/dev/CONTRIBUTING.md)
-and [AGENTS.md](https://github.com/giraycoskun/Heybe/blob/dev/AGENTS.md).
+[CONTRIBUTING.md](https://github.com/giraycoskun/Heybe/blob/main/CONTRIBUTING.md)
+and [AGENTS.md](https://github.com/giraycoskun/Heybe/blob/main/AGENTS.md).

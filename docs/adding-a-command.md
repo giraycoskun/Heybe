@@ -172,5 +172,5 @@ must never send real notifications.
 - [ ] Subprocesses use `ProcessRunner` with `shell=False`.
 - [ ] Secrets and sensitive args are redacted in errors, logs, history and config.
 - [ ] Tests cover boundaries, failures and redaction without real side effects.
-- [ ] README, CHANGELOG, docs and examples are updated.
+- [ ] Added a dedicated docs page, linked it from `docs/index.md` and `README.md`, and updated `CHANGELOG.md` and examples.
 - [ ] `ruff check`, `ruff format --check`, `ty check`, `pytest`, `mkdocs build --strict` and `uv build` pass.

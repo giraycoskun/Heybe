@@ -103,10 +103,14 @@ To publish a release:
 1. Update `version` in `pyproject.toml` and `CHANGELOG.md`.
 2. Run the full check suite and `uv build --no-sources`.
 3. Commit and push the release changes on `dev`.
-4. Create and push the matching tag, for example `git tag v0.1.0` and
-   `git push origin v0.1.0`.
+4. Create and push the matching tag, for example `git tag v0.1.1` and
+   `git push origin v0.1.1`.
 5. The `Publish` workflow verifies the tag, tests, builds both distributions,
    smoke-tests the wheel and sdist, and uploads to PyPI.
+
+Documentation is deployed to GitHub Pages from `main` by
+`.github/workflows/docs.yml`; pushes to `main` publish the generated MkDocs
+site.
 
 ## Reporting security issues
 

@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Heybe">
-  <rect width="64" height="64" rx="14" fill="#3f51b5"/>
-  <path d="M17 21l12 11-12 11" fill="none" stroke="#ffffff" stroke-width="5"
-        stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M34 43h13" fill="none" stroke="#c5cae9" stroke-width="5"
-        stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<g id="pocket">
+<path fill="#3f51b5" d="M96 164H464L496 744 416 824H128L48 744Z"/>
+<path fill="#e8452b" d="M96 164H464L472 308H84Z"/>
+<path fill="#fff9e9" d="M160 196l40 40-40 40-40-40zM280 196l40 40-40 40-40-40zM400 196l40 40-40 40-40-40z"/>
+<path fill="#3f51b5" d="M144 820h64v56h-64zM240 820h64v56h-64zM336 820h64v56h-64z"/>
+</g></defs>
+<path fill="#3f51b5" d="M432 244h160v96H432z"/>
+<use href="#pocket"/><use href="#pocket" transform="translate(1024 0) scale(-1 1)"/>
+<path fill="#fff9e9" d="M160 396h96v48h48v48h48v48h48v72h-48v48h-48v48h-48v48h-96v-72h48v-48h48v-48h48v-24h-48v-48h-48v-48h-48zM608 684h288v72H608z"/>
 </svg>

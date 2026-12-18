@@ -1,4 +1,4 @@
-# Scheduling
+# Scheduled jobs
 
 Heybe schedules work with native operating-system facilities:
 
@@ -7,6 +7,33 @@ Heybe schedules work with native operating-system facilities:
 
 There is no continuously running Heybe daemon. Manual `heybe jobs run NAME` and
 scheduled runs both use the same internal job runner.
+
+## Commands
+
+```bash
+heybe jobs list [--json]
+heybe jobs show NAME [--json]
+heybe jobs validate [--json]
+heybe jobs sync [--dry-run] [--json]
+heybe jobs run NAME [--dry-run] [--json]
+heybe jobs enable NAME [--dry-run] [--json]
+heybe jobs disable NAME [--dry-run] [--json]
+heybe jobs history [--limit N] [--job NAME] [--json]
+heybe jobs logs NAME [--execution ID] [--json]
+```
+
+- `list` and `show` display definitions from `jobs.toml` with effective
+  timeouts (`[jobs] default_timeout`, default `300`).
+- `validate` checks `jobs.toml` and backend compatibility; invalid entries exit
+  `2`.
+- `enable` and `disable` update `jobs.toml`; run `heybe jobs sync` to apply.
+- `sync` synchronizes enabled jobs with the native scheduler. `--dry-run` prints
+  planned file actions and OS commands without writing files or invoking the
+  scheduler.
+- `run` executes a job immediately with the shared runner, timeout,
+  interruption handling, logs, and history. `--dry-run` previews the command.
+- `history` reads SQLite execution rows (default limit `20`, max `1000`).
+- `logs` prints the latest or `--execution` log for a job.
 
 ## Defining jobs
 
@@ -30,8 +57,9 @@ prevent_overlap = true
 | `timeout` | Seconds; defaults to `[jobs] default_timeout` (`300`) |
 | `prevent_overlap` | Default `true`; enables a non-blocking per-job lock |
 
-Job names are 1–64 characters: letters, digits, dots, underscores and hyphens,
+Job names are 1–64 characters: letters, digits, dots, underscores, and hyphens,
 starting with a letter or digit. Unknown fields and invalid values are rejected.
+See `examples/jobs.toml` in the repository.
 
 ## Supported cron subset
 
@@ -45,31 +73,15 @@ of being approximated.
 | `M H * * *` | Daily at `H:M` | `0 9 * * *` | `StartCalendarInterval {Hour, Minute}` |
 | `M H * * D` | Weekly on one weekday `D` at `H:M` | `30 18 * * 1` | adds `Weekday` |
 
-- `M` is 0–59, `H` is 0–23.
+- `M` is `0`–`59`, `H` is `0`–`23`.
 - `D` is `0`–`7` (`0` and `7` mean Sunday) or `SUN`–`SAT`.
 - Rejected: six-field expressions, `@daily` macros, day-of-month or month
   restrictions, weekday ranges/lists (`1-5`, `MON-FRI`, `1,3`), hourly schedules
   (`0 * * * *`), and minute steps that do not divide 60 (`*/7`).
 
-## Commands
+## Sync and scheduling behavior
 
-```bash
-heybe jobs list
-heybe jobs show disk-report
-heybe jobs validate
-heybe jobs sync --dry-run
-heybe jobs sync
-heybe jobs run disk-report
-heybe jobs enable disk-report
-heybe jobs disable disk-report
-heybe jobs history --limit 20
-heybe jobs history --job disk-report --json
-heybe jobs logs disk-report
-heybe jobs logs disk-report --execution <id>
-```
-
-`enable` and `disable` update `jobs.toml`; run `heybe jobs sync` to apply the
-change. Sync compares managed files with desired content, so repeated runs are
+Sync compares managed files with desired content, so repeated runs are
 idempotent and touch only Heybe-owned files. `--dry-run` reports planned file
 actions and OS commands without writing files or invoking the scheduler.
 
@@ -83,12 +95,15 @@ and closed stdin, so scheduled jobs cannot wait for interactive input.
 | Concern | systemd (Linux) | launchd (macOS) |
 | --- | --- | --- |
 | Managed files | `heybe-job-*.service`, `heybe-job-*.timer` | `com.heybe.job.*.plist` |
-| Location | `~/.config/systemd/user/` | `~/Library/LaunchAgents/` |
+| Location | `~/.config/systemd/user/` (`HEYBE_SYSTEMD_USER_DIR`) | `~/Library/LaunchAgents/` (`HEYBE_LAUNCHD_AGENTS_DIR`) |
 | Activation | `systemctl --user daemon-reload`, `enable --now` | `launchctl bootout`, `bootstrap` |
 | Daily/weekly | `OnCalendar` | `StartCalendarInterval` |
 | Minute interval | `OnCalendar=*:00/N:00` | `StartInterval=N*60` |
 | Missed while off/asleep | `Persistent=true` runs once after boot/wake | calendar jobs run once after wake; interval ticks are not replayed |
 | Logged-out execution | works with lingering enabled | requires a logged-in GUI session |
+
+`HEYBE_SCHEDULER_BACKEND=systemd|launchd` selects a backend explicitly; this is
+primarily for testing.
 
 ### systemd limitations
 
@@ -105,27 +120,34 @@ and closed stdin, so scheduled jobs cannot wait for interactive input.
   while the user is logged out. Root LaunchDaemons are not managed.
 - `StartInterval` counts from agent load time, not necessarily from the top of
   the hour. Missed interval ticks are not replayed after sleep.
-- Laptop sleep, power management and launchd throttling can delay background
+- Laptop sleep, power management, and launchd throttling can delay background
   work.
 
-## Locking, history and logs
+## Locking, history, and logs
 
 With `prevent_overlap = true`, a second execution while the first is still
-running records status `skipped` and does not run the job. The exit code for a
-skipped manual run is `0`. Set `prevent_overlap = false` to bypass the lock.
+running records status `skipped` and does not run the job. The manual run exit
+code is `0`. Set `prevent_overlap = false` to bypass the lock.
 
-Execution history is stored in `~/.local/share/heybe/history.db` with UTC
-timestamps: execution ID, job name, start/end time, duration, exit code, status
-(`success`, `failed`, `timeout`, `skipped`), sanitized error and log path. Rows
-older than `history_retention_days` or beyond `history_max_entries` are pruned
-after executions, and their log files are removed. Timeout runs are recorded
-with status `timeout` and exit code `124`; manual `jobs run` exits `4`.
+History is stored in SQLite at `~/.local/share/heybe/history.db` (override
+`HEYBE_HISTORY_DB`) with UTC timestamps: execution ID, job name, start/end time,
+duration, exit code, status (`success`, `failed`, `timeout`, `skipped`),
+sanitized error, and log path. Rows older than `history_retention_days` or beyond
+`history_max_entries` are pruned after executions, and referenced logs are
+removed. Timeout runs are recorded with status `timeout` and exit code `124`;
+manual `jobs run` exits `4`.
 
 Each run writes a sanitized log to
-`~/.local/state/heybe/logs/jobs/<job>/<execution-id>.log`, bounded to
-`log_max_bytes` bytes and truncated with a marker. Logs and history mask
-credentials, webhook URLs and sensitive command arguments; history does not
-store raw command output.
+`~/.local/state/heybe/logs/jobs/<job>/<execution-id>.log` (override
+`HEYBE_LOGS_DIR`), bounded to `log_max_bytes` bytes and truncated with a marker.
+Logs and history mask credentials, webhook URLs, and sensitive command
+arguments; history does not store raw command output.
+
+## Configuration reference
+
+`[jobs]` settings (`default_timeout`, `history_retention_days`,
+`history_max_entries`, `log_max_bytes`) and path overrides are listed in
+[Configuration](configuration.md).
 
 ## Safe development and testing
 
@@ -137,3 +159,6 @@ Never run a real `jobs sync` against your live scheduler in tests. Use:
 - `HEYBE_SCHEDULER_BACKEND=systemd|launchd` to select a backend explicitly
 - fake `systemctl`/`launchctl` scripts first on `PATH`
 - `HEYBE_EXECUTABLE` pointing to a fake Heybe executable in job-runner tests
+
+Generation of `heybe-job-*` systemd units and `com.heybe.job.*.plist` launchd
+agents is idempotent and only manages Heybe-owned files.

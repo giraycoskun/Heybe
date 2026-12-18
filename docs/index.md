@@ -4,6 +4,10 @@ hide:
   - toc
 ---
 
+<p align="center">
+  <img src="assets/logo.png" alt="Heybe logo" width="144">
+</p>
+
 # Heybe
 
 **A personal toolkit for everyday commands and automation.**
@@ -12,72 +16,62 @@ hide:
   <span class="badge">Python 3.13+</span>
   <span class="badge">macOS</span>
   <span class="badge">Linux</span>
-  <span class="badge">uv</span>
+  <span class="badge">MIT License</span>
 </p>
 
-One focused CLI for developer utilities, local media processing, music library
-synchronization, filesystem inspection, system reports, notifications, custom
-scripts, external tool discovery, and native scheduled jobs.
+Heybe is one focused CLI for developer utilities, local media processing, music
+library synchronization, filesystem and system inspection, notifications,
+custom scripts, external tool discovery, and native scheduled jobs.
 
 [Get started](getting-started.md){ .md-button .md-button--primary }
-[Browse commands](usage.md){ .md-button }
+[PyPI package](https://pypi.org/project/heybe/){ .md-button }
+[Configuration](configuration.md){ .md-button }
 
-<div class="grid cards" markdown>
+## Commands
 
-- :material-console-line: **Everyday commands**
+Each module has its own page with commands, options, examples, and JSON output.
 
-    Generate secrets, UUIDs and timestamps, format JSON and base64, inspect
-    disks and memory, and find large files, duplicates or checksums.
-
-- :material-filmstrip: **Local media and music**
-
-    Inspect, convert, compress and thumbnail local media with FFmpeg, extract
-    subtitles, and create or sync spotDL playlist folders with YouTube Music
-    cookies. Preview everything with `--dry-run`.
-
-- :material-bell-ring: **Notifications and scripts**
-
-    Send Discord webhook notifications with safe timeouts, or register your own
-    Python, Bash and executable scripts with arguments, environment references
-    and timeouts.
-
-- :material-calendar-clock: **Scheduled jobs**
-
-    Define jobs in `jobs.toml` and sync native systemd user timers on Linux or
-    launchd agents on macOS. No background daemon required.
-
-- :material-shield-check: **Safe automation**
-
-    Shell-free process execution, JSON output without ANSI or prompts, dry
-    runs, consistent exit codes, per-job locks, and credential redaction.
-
-- :material-tune-vertical: **Simple configuration**
-
-    XDG paths, Pydantic validation, TOML files, environment overrides and
-    CLI > environment > TOML > default precedence.
-
-</div>
+| Page | Covers |
+| --- | --- |
+| [Developer utilities](dev.md) | Secrets, UUIDs, timestamps, JSON formatting, base64 |
+| [Media](media.md) | FFprobe info, FFmpeg conversion, compression, thumbnails, subtitles |
+| [Music library](music.md) | spotDL playlist folders, YouTube Music cookies, library sync |
+| [Filesystem](files.md) | Largest files, duplicate detection, streaming checksums |
+| [System](system.md) | Disk usage, memory, combined machine report |
+| [Notifications](notify.md) | Discord webhook delivery and provider status |
+| [Custom scripts](scripts.md) | Script registration, environment references, execution |
+| [Scheduled jobs](jobs.md) | `jobs.toml`, native timers, history, logs, locking |
+| [External tools](tools.md) | FFmpeg, FFprobe, and spotDL discovery and versions |
+| [Configuration](configuration.md) | XDG paths, settings, environment overrides, config commands |
 
 ## Quick start
 
 ```bash
-git clone https://github.com/giraycoskun/Heybe.git
-cd Heybe
-uv sync
-uv tool install .
-heybe
-```
+uv tool install heybe
 
-```bash
-heybe --help
+heybe                       # interactive menu in a terminal
+heybe --help                # command overview
+heybe config init           # create ~/.config/heybe/config.toml
 heybe dev secret --bytes 32
 heybe --json system report
-heybe jobs validate
-heybe jobs sync --dry-run
 ```
 
-!!! tip "Interactive first"
+!!! tip "Current status"
 
-    Run `heybe` in a terminal to open a searchable command menu. Outside a
-    terminal it prints help and exits without waiting. Every command is also
-    available directly with explicit arguments and options.
+    Heybe **0.1.1** is published on [PyPI](https://pypi.org/project/heybe/)
+    under the [MIT License](https://github.com/giraycoskun/Heybe/blob/main/LICENSE).
+    Development happens on `dev`; releases are published from `main`.
+
+## Development
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run pytest
+uv run mkdocs build --strict
+uv build
+```
+
+See [Contributing](development.md) and
+[Adding a command](adding-a-command.md) for project workflows.
