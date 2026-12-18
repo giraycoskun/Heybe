@@ -13,6 +13,11 @@ All notable changes to Heybe are documented in this file.
 - TUI now uses separate input fields for each command parameter and checkboxes
   for boolean flags, with live preview and keyboard focus navigation for
   required, repeatable, and multi-value arguments.
+- Progress bars now cover long-running commands: music create, sync, and
+  sync-all; scripts run; jobs run; files largest, duplicates, and checksum.
+  Bars support deferred totals, indeterminate tasks, and byte/speed display,
+  stream output above the bar, and clear when finished. JSON, quiet, dry-run,
+  no-color, and non-TTY runs suppress progress.
 - TUI documentation now includes current screenshots of the command-group
   menu, per-parameter form fields, flag checkboxes, repeatable values, and the
   narrow-terminal layout.

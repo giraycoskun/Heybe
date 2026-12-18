@@ -220,18 +220,18 @@ def _create_app() -> typer.Typer:
                 else:
                     runtime.output.raw_stdout(line)
 
-            execution = run_script(
-                runtime.paths.scripts_file,
-                name,
-                forwarded,
-                runner=runtime.processes,
-                env=runtime.env,
-                default_timeout=runtime.config.scripts.default_timeout,
-                timeout_override=timeout,
-                dry_run=runtime.dry_run,
-                on_output=_on_output if stream else None,
-            )
-            return execution
+            with runtime.output.progress(f"Running script '{name}'", total=None, transient=True):
+                return run_script(
+                    runtime.paths.scripts_file,
+                    name,
+                    forwarded,
+                    runner=runtime.processes,
+                    env=runtime.env,
+                    default_timeout=runtime.config.scripts.default_timeout,
+                    timeout_override=timeout,
+                    dry_run=runtime.dry_run,
+                    on_output=_on_output if stream else None,
+                )
 
         execution = execute_action(runtime, action)
         exit_code = process_exit_code(execution.process)

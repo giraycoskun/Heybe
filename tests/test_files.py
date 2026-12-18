@@ -65,9 +65,11 @@ def test_duplicates_groups_by_size_before_hashing(tmp_path, monkeypatch):
     hashed: list[Path] = []
     original_hash = files_service.hash_file
 
-    def tracking_hash(path, *, algorithm="sha256", chunk_size=files_service.DEFAULT_CHUNK_SIZE):
+    def tracking_hash(
+        path, *, algorithm="sha256", chunk_size=files_service.DEFAULT_CHUNK_SIZE, **kwargs
+    ):
         hashed.append(Path(path))
-        return original_hash(path, algorithm=algorithm, chunk_size=chunk_size)
+        return original_hash(path, algorithm=algorithm, chunk_size=chunk_size, **kwargs)
 
     monkeypatch.setattr(files_service, "hash_file", tracking_hash)
     result = files_service.find_duplicates(tmp_path)
@@ -99,6 +101,49 @@ def test_duplicates_no_groups_and_empty_files(tmp_path):
     assert len(result.groups) == 1
     assert result.groups[0].size_bytes == 0
     assert result.groups[0].files == sorted([empty_a, empty_b], key=str)
+
+
+def test_hash_and_checksum_report_progress(tmp_path):
+    path = tmp_path / "chunked-progress.bin"
+    content = b"0123456789abcdef" * 2
+    path.write_bytes(content)
+
+    chunks: list[int] = []
+    digest = files_service.hash_file(path, chunk_size=7, on_bytes_read=chunks.append)
+    assert digest == hashlib.sha256(content).hexdigest()
+    assert chunks == [7, 7, 7, 7, 4]
+
+    totals: list[int] = []
+    read: list[int] = []
+    result = files_service.checksum_file(
+        path,
+        on_total=totals.append,
+        on_bytes_read=read.append,
+    )
+    assert totals == [len(content)]
+    assert read == [len(content)]
+    assert result.digest == digest
+
+
+def test_find_duplicates_reports_progress(tmp_path):
+    duplicate_a = _write(tmp_path / "duplicate-a.bin", 40, b"same")
+    duplicate_b = _write(tmp_path / "nested" / "duplicate-b.bin", 40, b"same")
+    different_a = _write(tmp_path / "different-a.bin", 40, b"aaaa")
+    different_b = _write(tmp_path / "different-b.bin", 40, b"bbbb")
+    _write(tmp_path / "unique.bin", 15, b"unique")
+    (tmp_path / "same-link").symlink_to(tmp_path)
+
+    totals: list[int] = []
+    completed: list[Path] = []
+    result = files_service.find_duplicates(
+        tmp_path,
+        on_total=totals.append,
+        on_complete=completed.append,
+    )
+    assert totals == [4]
+    assert set(completed) == {duplicate_a, duplicate_b, different_a, different_b}
+    assert len(result.groups) == 1
+    assert result.groups[0].files == sorted([duplicate_a, duplicate_b], key=str)
 
 
 def test_hash_file_streams_chunks(tmp_path):

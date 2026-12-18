@@ -15,7 +15,8 @@
 Heybe is a focused Python CLI for developers and homelab users. It brings
 developer utilities, local media and spotDL music workflows, system and file
 inspection, notifications, custom scripts, and native scheduled jobs under one
-consistent interface with JSON output and dry-run support.
+consistent interface with JSON output and dry-run support. Long-running tasks
+show progress bars on stderr in interactive terminals.
 
 ## Status
 

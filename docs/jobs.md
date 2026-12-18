@@ -31,7 +31,8 @@ heybe jobs logs NAME [--execution ID] [--json]
   planned file actions and OS commands without writing files or invoking the
   scheduler.
 - `run` executes a job immediately with the shared runner, timeout,
-  interruption handling, logs, and history. `--dry-run` previews the command.
+  interruption handling, logs, and history. Human runs stream child output and
+  show a progress indicator on stderr; `--dry-run` previews the command.
 - `history` reads SQLite execution rows (default limit `20`, max `1000`).
   `--job` filters to one job name (unset by default); `--json` defaults to
   `false`.

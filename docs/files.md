@@ -45,6 +45,14 @@ Compute a checksum for one file using a streaming read (1 MiB chunks).
 Human output uses `digest  path`. JSON includes `path`, `algorithm`, `digest`,
 and `size_bytes`.
 
+## Progress
+
+`files largest` and `files duplicates` show an indeterminate progress bar with
+elapsed time while scanning and hashing; duplicate hashing switches to a
+completed/total candidate count once file sizes are grouped. `files checksum`
+shows byte progress and transfer speed for large files. Bars render on stderr
+and are hidden for `--json`, `--quiet`, `--no-color`, and non-TTY sessions.
+
 ## Examples
 
 ```bash

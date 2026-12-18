@@ -177,6 +177,101 @@ def test_quiet_suppresses_success_information(invoke, tmp_path):
     assert result.stdout.strip() == ""
 
 
+def test_output_progress_is_silent_when_disabled():
+    from heybe.ui.console import Output, _NullProgress
+
+    for kwargs in (
+        {"json_output": True},
+        {"quiet": True},
+        {"dry_run": True},
+    ):
+        output = Output(**kwargs)
+        with output.progress("Working", total=3) as progress:
+            assert isinstance(progress, _NullProgress)
+            progress.set_total(5)
+            progress.advance(2)
+            progress.set_description("Still working")
+
+    non_terminal = Output()
+    with non_terminal.progress("Working", total=3) as progress:
+        assert isinstance(progress, _NullProgress)
+    with non_terminal.progress("Working", total=0) as progress:
+        assert isinstance(progress, _NullProgress)
+
+
+def test_output_progress_configures_rich_reporter(monkeypatch):
+    import rich.progress as rich_progress
+
+    from heybe.ui.console import Output
+
+    class FakeConsole:
+        is_terminal = True
+
+    instances: list[FakeProgress] = []
+
+    class FakeProgress:
+        def __init__(self, *columns, **kwargs):
+            self.columns = columns
+            self.kwargs = kwargs
+            self.added: tuple[str, int | None] | None = None
+            self.updates: list[tuple[int, dict[str, object]]] = []
+            instances.append(self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def add_task(self, description, total):
+            self.added = (description, total)
+            return 7
+
+        def update(self, task_id, **kwargs):
+            self.updates.append((task_id, kwargs))
+
+    monkeypatch.setattr(rich_progress, "Progress", FakeProgress)
+    output = Output()
+    output._stderr_console = FakeConsole()
+
+    with output.progress("Hashing", total=None, transient=True, unit="bytes") as progress:
+        progress.set_total(100)
+        progress.advance(25)
+        progress.advance(10, description="Next file")
+        progress.set_description("Done")
+
+    bytes_progress = instances[-1]
+    assert bytes_progress.added == ("Hashing", None)
+    assert bytes_progress.kwargs["transient"] is True
+    assert bytes_progress.kwargs["redirect_stdout"] is False
+    assert bytes_progress.kwargs["redirect_stderr"] is True
+    assert any(
+        isinstance(column, rich_progress.DownloadColumn) for column in bytes_progress.columns
+    )
+    assert any(
+        isinstance(column, rich_progress.TransferSpeedColumn) for column in bytes_progress.columns
+    )
+    assert bytes_progress.updates == [
+        (7, {"total": 100}),
+        (7, {"advance": 25}),
+        (7, {"advance": 10, "description": "Next file"}),
+        (7, {"description": "Done"}),
+    ]
+
+    with output.progress("Syncing", total=2) as progress:
+        progress.advance()
+    items_progress = instances[-1]
+    assert items_progress.added == ("Syncing", 2)
+    assert items_progress.kwargs["transient"] is False
+    assert any(
+        isinstance(column, rich_progress.MofNCompleteColumn) for column in items_progress.columns
+    )
+    assert not any(
+        isinstance(column, rich_progress.DownloadColumn) for column in items_progress.columns
+    )
+    assert items_progress.updates == [(7, {"advance": 1})]
+
+
 def test_show_completion_generates_shell_script(invoke, tmp_path):
     bash_result = invoke(["--show-completion"], env={"SHELL": "/bin/bash"})
     assert bash_result.exit_code == 0

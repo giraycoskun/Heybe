@@ -271,6 +271,8 @@ def create_playlist(
     runner: ProcessRunner,
     dry_run: bool = False,
     on_output: Callable[[str, str], None] | None = None,
+    on_total: Callable[[int], None] | None = None,
+    on_complete: Callable[[SyncResult], None] | None = None,
 ) -> SyncReport:
     cleaned_name = validate_playlist_name(name)
     cleaned_query = validate_query(query)
@@ -284,6 +286,8 @@ def create_playlist(
 
     cookie = resolve_cookie_file(cookie_file)
     executable = _spotdl_executable(spotdl, dry_run=dry_run)
+    if on_total is not None:
+        on_total(1)
     sync_file = folder / f"{cleaned_name}.spotdl"
     created_folder = False
     if not dry_run:
@@ -307,6 +311,8 @@ def create_playlist(
         dry_run=dry_run,
         on_output=on_output,
     )
+    if on_complete is not None:
+        on_complete(result)
     if not result.ok and created_folder:
         try:
             if not sync_file.exists() and not any(folder.iterdir()):
@@ -330,6 +336,8 @@ def sync_playlist(
     runner: ProcessRunner,
     dry_run: bool = False,
     on_output: Callable[[str, str], None] | None = None,
+    on_total: Callable[[int], None] | None = None,
+    on_complete: Callable[[SyncResult], None] | None = None,
 ) -> SyncReport:
     cleaned_name = validate_playlist_name(name)
     library_path = require_library(library)
@@ -351,8 +359,11 @@ def sync_playlist(
 
     cookie = resolve_cookie_file(cookie_file)
     executable = _spotdl_executable(spotdl, dry_run=dry_run)
-    results = tuple(
-        _run_sync_target(
+    if on_total is not None:
+        on_total(len(sync_files))
+    results: list[SyncResult] = []
+    for sync_file in sync_files:
+        result = _run_sync_target(
             SyncTarget(folder=folder, sync_file=sync_file),
             query=None,
             cookie_file=cookie,
@@ -362,13 +373,14 @@ def sync_playlist(
             dry_run=dry_run,
             on_output=on_output,
         )
-        for sync_file in sync_files
-    )
+        results.append(result)
+        if on_complete is not None:
+            on_complete(result)
     return SyncReport(
         operation="sync",
         library=str(library_path),
         dry_run=dry_run,
-        results=results,
+        results=tuple(results),
     )
 
 
@@ -380,10 +392,14 @@ def sync_library(
     runner: ProcessRunner,
     dry_run: bool = False,
     on_output: Callable[[str, str], None] | None = None,
+    on_total: Callable[[int], None] | None = None,
+    on_complete: Callable[[SyncResult], None] | None = None,
 ) -> SyncReport:
     library_path = require_library(library)
     targets = discover_sync_targets(library_path)
     if not targets:
+        if on_total is not None:
+            on_total(0)
         return SyncReport(
             operation="sync-all",
             library=str(library_path),
@@ -393,8 +409,11 @@ def sync_library(
 
     cookie = resolve_cookie_file(cookie_file)
     executable = _spotdl_executable(spotdl, dry_run=dry_run)
-    results = tuple(
-        _run_sync_target(
+    if on_total is not None:
+        on_total(len(targets))
+    results: list[SyncResult] = []
+    for target in targets:
+        result = _run_sync_target(
             target,
             query=None,
             cookie_file=cookie,
@@ -404,11 +423,12 @@ def sync_library(
             dry_run=dry_run,
             on_output=on_output,
         )
-        for target in targets
-    )
+        results.append(result)
+        if on_complete is not None:
+            on_complete(result)
     return SyncReport(
         operation="sync-all",
         library=str(library_path),
         dry_run=dry_run,
-        results=results,
+        results=tuple(results),
     )

@@ -103,7 +103,10 @@ heybe music sync-all --json
 ```
 
 - `--dry-run` previews commands without creating folders or running spotDL.
-- Human runs stream spotDL output; `--quiet` suppresses informational output.
+- Human runs stream spotDL output and show a progress bar with elapsed time for
+  playlist syncs; `--quiet` suppresses informational output and progress.
+- `--json`, `--quiet`, `--dry-run`, `--no-color`, and redirected stderr disable
+  progress bars.
 - JSON output has `operation`, `library`, `dry_run`, `count`, and `results`.
   Each result includes `playlist`, `folder`, `sync_file`, `ok`, `returncode`,
   `duration_seconds`, `error`, `hint`, `exit_code`, and a redacted `command`.

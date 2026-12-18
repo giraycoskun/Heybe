@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -123,6 +124,7 @@ def hash_file(
     *,
     algorithm: str = "sha256",
     chunk_size: int = DEFAULT_CHUNK_SIZE,
+    on_bytes_read: Callable[[int], None] | None = None,
 ) -> str:
     """Hash a file by streaming chunks into hashlib."""
 
@@ -139,12 +141,19 @@ def hash_file(
         with file_path.open("rb") as handle:
             while chunk := handle.read(chunk_size):
                 digest.update(chunk)
+                if on_bytes_read is not None:
+                    on_bytes_read(len(chunk))
     except OSError as exc:
         raise UsageError(f"Could not read file {file_path}: {exc}") from exc
     return digest.hexdigest()
 
 
-def find_duplicates(path: str | Path) -> DuplicateResult:
+def find_duplicates(
+    path: str | Path,
+    *,
+    on_total: Callable[[int], None] | None = None,
+    on_complete: Callable[[Path], None] | None = None,
+) -> DuplicateResult:
     """Find duplicate files by grouping candidates by size before hashing."""
 
     root = _validate_root(path)
@@ -160,6 +169,11 @@ def find_duplicates(path: str | Path) -> DuplicateResult:
         total_scanned += 1
         by_size.setdefault(stat.st_size, []).append(file_path)
 
+    candidate_count = sum(
+        len(candidates) for candidates in by_size.values() if len(candidates) >= 2
+    )
+    if on_total is not None:
+        on_total(candidate_count)
     groups: list[DuplicateGroup] = []
     for size_bytes, candidates in by_size.items():
         if len(candidates) < 2:
@@ -171,6 +185,9 @@ def find_duplicates(path: str | Path) -> DuplicateResult:
             except (OSError, UsageError):
                 skipped += 1
                 continue
+            finally:
+                if on_complete is not None:
+                    on_complete(candidate)
             by_digest.setdefault(digest, []).append(candidate)
         for digest, matching in by_digest.items():
             if len(matching) > 1:
@@ -194,7 +211,13 @@ def find_duplicates(path: str | Path) -> DuplicateResult:
     )
 
 
-def checksum_file(path: str | Path, *, algorithm: str = "sha256") -> ChecksumResult:
+def checksum_file(
+    path: str | Path,
+    *,
+    algorithm: str = "sha256",
+    on_total: Callable[[int], None] | None = None,
+    on_bytes_read: Callable[[int], None] | None = None,
+) -> ChecksumResult:
     """Compute a streaming checksum for a single file."""
 
     file_path = Path(path).expanduser()
@@ -206,7 +229,9 @@ def checksum_file(path: str | Path, *, algorithm: str = "sha256") -> ChecksumRes
         size_bytes = file_path.stat().st_size
     except OSError as exc:
         raise UsageError(f"Could not stat file {file_path}: {exc}") from exc
-    digest = hash_file(file_path, algorithm=algorithm)
+    if on_total is not None:
+        on_total(size_bytes)
+    digest = hash_file(file_path, algorithm=algorithm, on_bytes_read=on_bytes_read)
     return ChecksumResult(
         path=file_path,
         algorithm=algorithm.lower(),

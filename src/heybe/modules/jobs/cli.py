@@ -166,15 +166,16 @@ def _create_app() -> typer.Typer:
                 else:
                     runtime.output.raw_stdout(line)
 
-            return execute_job(
-                scheduled,
-                paths=runtime.paths,
-                settings=runtime.config.jobs,
-                heybe_command=runtime.heybe_command(),
-                runner=runtime.processes,
-                dry_run=runtime.dry_run,
-                on_output=_on_output if stream else None,
-            )
+            with runtime.output.progress(f"Running job '{name}'", total=None, transient=True):
+                return execute_job(
+                    scheduled,
+                    paths=runtime.paths,
+                    settings=runtime.config.jobs,
+                    heybe_command=runtime.heybe_command(),
+                    runner=runtime.processes,
+                    dry_run=runtime.dry_run,
+                    on_output=_on_output if stream else None,
+                )
 
         result = execute_action(runtime, action)
         exit_code = job_run_exit_code(result)
