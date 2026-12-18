@@ -45,3 +45,24 @@
 .md-typeset table:not([class]) {
   font-size: 0.8rem;
 }
+
+.md-typeset .tui-shot {
+  display: block;
+  margin: 1.1rem 0 0.4rem;
+  overflow: hidden;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.5rem;
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 12%);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.md-typeset .tui-shot:hover {
+  border-color: var(--md-primary-fg-color);
+  box-shadow: 0 0.35rem 1.2rem rgb(0 0 0 / 16%);
+}
+
+.md-typeset .tui-shot img {
+  display: block;
+  width: 100%;
+  margin: 0;
+}

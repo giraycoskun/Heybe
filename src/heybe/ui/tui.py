@@ -15,9 +15,8 @@ from textual.widgets import Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from heybe import __version__
-from heybe.core.registry import module_specs
 from heybe.ui.ascii_logo import canvas_content_height, compose_logo_canvas
-from heybe.ui.menu import MenuCommand, MenuParam, collect_commands
+from heybe.ui.menu import MenuCommand, MenuGroup, MenuParam, collect_groups
 
 
 class DetailCanvas(Widget):
@@ -204,8 +203,12 @@ class HeybeTUI(App[list[str] | None]):
     def __init__(self, root_app: Any) -> None:
         super().__init__()
         self._root_app = root_app
+        self._groups: list[MenuGroup] = []
         self._commands: list[MenuCommand] = []
+        self._visible_groups: list[MenuGroup] = []
         self._visible_commands: list[MenuCommand] = []
+        self._current_group: MenuGroup | None = None
+        self._view = "groups"
         self._selected: MenuCommand | None = None
 
     def compose(self) -> ComposeResult:
@@ -237,8 +240,8 @@ class HeybeTUI(App[list[str] | None]):
             keys.append("Up/Down ", style="bold #9be7ff")
             keys.append("browse  ", style="#7583a9")
             keys.append("Enter ", style="bold #9be7ff")
-            keys.append("select/run  ", style="#7583a9")
-            keys.append("/ or ^F ", style="bold #9be7ff")
+            keys.append("select  ", style="#7583a9")
+            keys.append("/ ", style="bold #9be7ff")
             keys.append("search  ", style="#7583a9")
             keys.append("Esc ", style="bold #9be7ff")
             keys.append("back", style="#7583a9")
@@ -249,6 +252,22 @@ class HeybeTUI(App[list[str] | None]):
             actions.append("^C ", style="bold #9be7ff")
             actions.append("quit", style="#7583a9")
             yield Static(actions, id="footer-actions")
+
+    @property
+    def view(self) -> str:
+        return self._view
+
+    @property
+    def groups(self) -> list[MenuGroup]:
+        return list(self._groups)
+
+    @property
+    def visible_groups(self) -> list[MenuGroup]:
+        return list(self._visible_groups)
+
+    @property
+    def current_group(self) -> MenuGroup | None:
+        return self._current_group
 
     @property
     def commands(self) -> list[MenuCommand]:
@@ -263,15 +282,10 @@ class HeybeTUI(App[list[str] | None]):
         return self._selected
 
     def on_mount(self) -> None:
-        tree = collect_commands(self._root_app)
-        self._commands = [command for spec in module_specs() for command in tree.get(spec.name, [])]
-        group_count = len({command.group for command in self._commands})
-        self.query_one("#sidebar-count", Static).update(
-            Text(f"{len(self._commands)} commands · {group_count} modules", style="#6e7ca3")
-        )
-        self._apply_filter("")
-        if self._commands:
-            self.query_one("#command-list", OptionList).focus()
+        self._groups = list(collect_groups(self._root_app))
+        self._commands = [command for group in self._groups for command in group.commands]
+        self._apply_group_filter("")
+        self.query_one("#command-list", OptionList).focus()
 
     def _search_haystack(self, command: MenuCommand) -> str:
         param_text = []
@@ -279,11 +293,120 @@ class HeybeTUI(App[list[str] | None]):
             param_text.extend([param.name, *param.options, param.help_text or ""])
         return " ".join([command.group, *command.path, command.summary, *param_text]).lower()
 
-    def _apply_filter(self, query: str) -> None:
+    def _group_haystack(self, group: MenuGroup) -> str:
+        parts = [group.name, group.summary]
+        for command in group.commands:
+            parts.extend([" ".join(command.path), command.summary])
+        return " ".join(parts).lower()
+
+    def _set_sidebar(self, title: str, meta: str, placeholder: str) -> None:
+        self.query_one("#sidebar-title", Static).update(Text(title, style="bold #9fb0ff"))
+        self.query_one("#sidebar-count", Static).update(Text(meta, style="#6e7ca3"))
+        self.query_one("#search", Input).placeholder = placeholder
+
+    def _disable_args_input(self, placeholder: str) -> None:
+        args_input = self.query_one("#arg-input", Input)
+        args_input.value = ""
+        args_input.disabled = True
+        args_input.placeholder = placeholder
+        self._selected = None
+        self._update_preview()
+
+    def _set_detail_message(self, message: str) -> None:
+        detail = self.query_one("#command-detail", DetailCanvas)
+        detail.set_content(Text(message, style="#b5c0df"))
+        self.query_one("#detail-scroll", VerticalScroll).scroll_home(animate=False)
+
+    def _update_group_detail(self, group: MenuGroup) -> None:
+        detail = self.query_one("#command-detail", DetailCanvas)
+        text = Text()
+        text.append(group.name, style="bold #ffffff")
+        text.append(" / command group\n", style="#c4cee8")
+        text.append(group.summary or "No description available.", style="#c4cee8")
+        text.append(f"\n\n{len(group.commands)} commands\n\n", style="#8794b5")
+        text.append("COMMANDS\n", style="bold #91aaff")
+        if not group.commands:
+            text.append("No commands in this group.\n", style="#8e9bbb")
+        for command in group.commands:
+            text.append(f"  {' '.join(command.path)}", style="bold #e6ecff")
+            if command.summary:
+                text.append(f"  {command.summary}", style="#8794b5")
+            text.append("\n")
+        text.append("\nPress Enter to open this group.", style="#8794b5")
+        detail.set_content(text)
+        self.query_one("#detail-scroll", VerticalScroll).scroll_home(animate=False)
+
+    def _apply_group_filter(self, query: str) -> None:
+        tokens = query.lower().split()
+        if tokens:
+            matches: list[tuple[int, int, MenuGroup]] = []
+            for order, group in enumerate(self._groups):
+                haystack = self._group_haystack(group)
+                if not all(token in haystack for token in tokens):
+                    continue
+                score = sum(2 for token in tokens if token in group.name.lower())
+                matches.append((-score, order, group))
+            matches.sort(key=lambda item: (item[0], item[1]))
+            groups = [group for _, _, group in matches]
+        else:
+            groups = list(self._groups)
+        self._view = "groups"
+        self._current_group = None
+        self._visible_groups = groups
+        self._visible_commands = []
+        option_list = self.query_one("#command-list", OptionList)
+        option_list.clear_options()
+        meta = (
+            f"{len(groups)} of {len(self._groups)} groups · {len(self._commands)} commands"
+            if tokens
+            else f"{len(self._groups)} groups · {len(self._commands)} commands"
+        )
+        self._set_sidebar("COMMAND GROUPS", meta, "Search command groups...")
+        if not groups:
+            option_list.add_option(Option("No matching groups", id="none", disabled=True))
+            self._disable_args_input("No group selected")
+            self._set_detail_message(
+                "No matching groups.\n\nTry a different search or press Esc to clear it."
+            )
+            return
+        options: list[Option] = []
+        for index, group in enumerate(groups):
+            label = Text()
+            label.append(f"{group.name:<9}", style="bold #7d9cff")
+            label.append("  ")
+            label.append(f"{len(group.commands)} commands", style="#7c89a8")
+            options.append(Option(label, id=f"g{index}"))
+        option_list.add_options(options)
+        option_list.highlighted = 0
+        self._disable_args_input("Select a group to browse commands")
+        self._update_group_detail(groups[0])
+
+    def _enter_group(self, group: MenuGroup) -> None:
+        self._view = "commands"
+        self._current_group = group
+        search = self.query_one("#search", Input)
+        if search.value:
+            search.value = ""
+        self._apply_command_filter("")
+        self.query_one("#command-list", OptionList).focus()
+
+    def _show_groups(self) -> None:
+        self._view = "groups"
+        self._current_group = None
+        search = self.query_one("#search", Input)
+        if search.value:
+            search.value = ""
+        self._apply_group_filter("")
+        self.query_one("#command-list", OptionList).focus()
+
+    def _apply_command_filter(self, query: str) -> None:
+        group = self._current_group
+        if group is None:
+            return
         tokens = query.lower().split()
         if tokens:
             matches: list[tuple[int, int, MenuCommand]] = []
-            for order, command in enumerate(self._commands):
+            for order, command in enumerate(group.commands):
                 if not all(token in self._search_haystack(command) for token in tokens):
                     continue
                 path_text = f"{command.group} {' '.join(command.path)}".lower()
@@ -292,25 +415,31 @@ class HeybeTUI(App[list[str] | None]):
             matches.sort(key=lambda item: (item[0], item[1]))
             visible = [command for _, _, command in matches]
         else:
-            visible = list(self._commands)
+            visible = list(group.commands)
         self._visible_commands = visible
+        self._visible_groups = []
         option_list = self.query_one("#command-list", OptionList)
         option_list.clear_options()
+        meta = (
+            f"{len(visible)} of {len(group.commands)} commands"
+            if tokens
+            else f"{len(group.commands)} commands"
+        )
+        self._set_sidebar(
+            f"{group.name.upper()} COMMANDS",
+            meta,
+            f"Search {group.name} commands...",
+        )
         if not visible:
             option_list.add_option(Option("No matching commands", id="none", disabled=True))
-            self._selected = None
-            args_input = self.query_one("#arg-input", Input)
-            args_input.value = ""
-            args_input.disabled = True
-            args_input.placeholder = "No command selected"
-            self._update_detail(None)
-            self._update_preview()
+            self._disable_args_input("No command selected")
+            self._set_detail_message(
+                "No matching commands.\n\nTry a different search or press Esc to clear it."
+            )
             return
         options: list[Option] = []
         for index, command in enumerate(visible):
             label = Text()
-            label.append(f"{command.group:<7}", style="bold #7d9cff")
-            label.append("  ")
             label.append(" ".join(command.path), style="bold #f4f7ff")
             options.append(Option(label, id=str(index)))
         option_list.add_options(options)
@@ -355,23 +484,18 @@ class HeybeTUI(App[list[str] | None]):
         if param.required:
             text.append("required\n", style="bold #ffb86b")
         else:
-            text.append("optional\n", style="#7c89a8")
+            default_text = param.default_text
+            status = "optional"
+            if default_text is not None:
+                status += f" · default: {default_text}"
+            text.append(f"{status}\n", style="#7c89a8")
         if param.help_text:
             text.append(f"    {param.help_text}\n", style="#9aa7c7")
         return text
 
-    def _update_detail(self, command: MenuCommand | None) -> None:
+    def _update_detail(self, command: MenuCommand) -> None:
         detail = self.query_one("#command-detail", DetailCanvas)
         scroll = self.query_one("#detail-scroll", VerticalScroll)
-        if command is None:
-            detail.set_content(
-                Text(
-                    "No matching commands.\n\nTry a different search or press Esc to clear it.",
-                    style="#b5c0df",
-                )
-            )
-            scroll.scroll_home(animate=False)
-            return
 
         text = Text()
         text.append(f"{command.group} / {' '.join(command.path)}", style="bold #ffffff")
@@ -397,23 +521,40 @@ class HeybeTUI(App[list[str] | None]):
             text.append_text(self._format_param(param))
         text.append("\n")
         text.append(
-            "Press Enter on a command to focus arguments; press Enter again to run.",
+            "Press Enter on a command to focus arguments; press Enter again to run. "
+            "Esc returns to groups.",
             style="#8794b5",
         )
         detail.set_content(text)
         scroll.scroll_home(animate=False)
 
-    def _update_preview(self) -> None:
-        preview = self.query_one("#command-preview", Static)
+    def _current_command_line(self) -> str | None:
         if self._selected is None:
-            preview.update("")
-            return
+            return None
         command = " ".join((self._selected.group, *self._selected.path))
         args = self.query_one("#arg-input", Input).value.strip()
-        command_line = f"heybe {command} {args}".rstrip()
+        return f"heybe {command} {args}".rstrip()
+
+    def _update_preview(self) -> None:
+        preview = self.query_one("#command-preview", Static)
+        command_line = self._current_command_line()
+        if command_line is None:
+            preview.update("")
+            return
         preview.update(
             Text.assemble(("preview  ", "bold #6f7da6"), (f"$ {command_line}", "#aeb9d6"))
         )
+
+    def _group_for_option(self, option_id: str | None) -> MenuGroup | None:
+        if option_id is None or not option_id.startswith("g"):
+            return None
+        suffix = option_id[1:]
+        if not suffix.isdigit():
+            return None
+        index = int(suffix)
+        if 0 <= index < len(self._visible_groups):
+            return self._visible_groups[index]
+        return None
 
     def _command_for_option(self, option_id: str | None) -> MenuCommand | None:
         if option_id is None or not option_id.isdigit():
@@ -424,11 +565,21 @@ class HeybeTUI(App[list[str] | None]):
         return None
 
     def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
+        if self._view == "groups":
+            group = self._group_for_option(event.option.id)
+            if group is not None:
+                self._update_group_detail(group)
+            return
         command = self._command_for_option(event.option.id)
         if command is not None:
             self._select_command(command)
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
+        if self._view == "groups":
+            group = self._group_for_option(event.option.id)
+            if group is not None:
+                self._enter_group(group)
+            return
         command = self._command_for_option(event.option.id)
         if command is None:
             return
@@ -437,7 +588,10 @@ class HeybeTUI(App[list[str] | None]):
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "search":
-            self._apply_filter(event.value)
+            if self._view == "groups":
+                self._apply_group_filter(event.value)
+            else:
+                self._apply_command_filter(event.value)
         elif event.input.id == "arg-input":
             self._update_preview()
 
@@ -455,10 +609,22 @@ class HeybeTUI(App[list[str] | None]):
     def action_go_back(self) -> None:
         search = self.query_one("#search", Input)
         args_input = self.query_one("#arg-input", Input)
-        if search.value and self.focused is not args_input:
+        command_list = self.query_one("#command-list", OptionList)
+        if self._view == "commands":
+            if search.value and self.focused is not args_input:
+                search.value = ""
+                self._apply_command_filter("")
+                command_list.focus()
+                return
+            if self.focused is command_list and not search.value:
+                self._show_groups()
+                return
+            command_list.focus()
+            return
+        if search.value:
             search.value = ""
-            self._apply_filter("")
-        self.query_one("#command-list", OptionList).focus()
+            self._apply_group_filter("")
+        command_list.focus()
 
     def action_run_selected(self) -> None:
         if self._selected is None:

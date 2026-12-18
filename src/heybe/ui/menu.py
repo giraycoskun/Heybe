@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from typer.main import get_command
@@ -19,6 +20,8 @@ class MenuParam:
     is_option: bool
     help_text: str | None
     metavar: str | None
+    default: Any = None
+    show_default: bool | str = True
 
     @property
     def display_name(self) -> str:
@@ -35,6 +38,24 @@ class MenuParam:
             return next((opt for opt in self.options if opt.startswith("--")), self.options[0])
         return f"--{self.name.replace('_', '-')}"
 
+    @property
+    def default_text(self) -> str | None:
+        if self.required:
+            return None
+        if isinstance(self.show_default, str):
+            return self.show_default
+        if self.is_flag:
+            return "true" if bool(self.default) else "false"
+        if self.default is None:
+            return "none"
+        if isinstance(self.default, Path):
+            return str(self.default)
+        if isinstance(self.default, str):
+            return '""' if self.default == "" else self.default
+        if isinstance(self.default, (list, tuple)):
+            return ", ".join(str(item) for item in self.default) or "none"
+        return str(self.default)
+
 
 @dataclass(frozen=True)
 class MenuCommand:
@@ -46,6 +67,13 @@ class MenuCommand:
     @property
     def full_path(self) -> tuple[str, ...]:
         return (self.group, *self.path)
+
+
+@dataclass(frozen=True)
+class MenuGroup:
+    name: str
+    summary: str
+    commands: tuple[MenuCommand, ...]
 
 
 def _first_line(value: str | None) -> str:
@@ -72,6 +100,10 @@ def _extract_params(command: Any) -> tuple[MenuParam, ...]:
         is_flag = bool(getattr(param, "is_flag", False))
         help_text = _first_line(getattr(param, "help", None)) or None
         metavar = getattr(param, "metavar", None)
+        default = getattr(param, "default", None)
+        show_default = getattr(param, "show_default", True)
+        if show_default is None:
+            show_default = True
         params.append(
             MenuParam(
                 name=name,
@@ -81,6 +113,8 @@ def _extract_params(command: Any) -> tuple[MenuParam, ...]:
                 is_option=is_option,
                 help_text=help_text,
                 metavar=str(metavar) if metavar else None,
+                default=default,
+                show_default=show_default,
             )
         )
     return tuple(params)
@@ -134,3 +168,17 @@ def collect_commands(root_app: Any) -> dict[str, list[MenuCommand]]:
             continue
         collected[spec.name] = _walk_group(spec.name, group_command)
     return collected
+
+
+def collect_groups(root_app: Any) -> tuple[MenuGroup, ...]:
+    """Collect top-level command groups with summaries and leaf commands."""
+
+    tree = collect_commands(root_app)
+    return tuple(
+        MenuGroup(
+            name=spec.name,
+            summary=spec.summary,
+            commands=tuple(tree.get(spec.name, ())),
+        )
+        for spec in module_specs()
+    )

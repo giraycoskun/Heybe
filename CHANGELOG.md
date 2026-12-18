@@ -6,6 +6,10 @@ All notable changes to Heybe are documented in this file.
 
 ### Added
 
+- Grouped TUI main menu: the first screen lists built-in command groups, and
+  selecting a group shows its commands and detailed command pane.
+- TUI parameter details now show default values for optional parameters,
+  including flags and command arguments.
 - `config init` now prints the available configuration as syntax-highlighted
   TOML after creating files.
 
