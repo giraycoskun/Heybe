@@ -10,12 +10,17 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.geometry import Size
+from textual.selection import Selection
 from textual.widget import Widget
 from textual.widgets import Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from heybe import __version__
-from heybe.ui.ascii_logo import canvas_content_height, compose_logo_canvas
+from heybe.ui.ascii_logo import (
+    canvas_content_height,
+    compose_logo_canvas,
+    compose_overlay_canvas,
+)
 from heybe.ui.menu import MenuCommand, MenuGroup, MenuParam, collect_groups
 
 
@@ -34,6 +39,12 @@ class DetailCanvas(Widget):
     def get_content_height(self, container: Size, viewport: Size, width: int) -> int:
         required = canvas_content_height(self._overlay, width=max(1, width))
         return max(required, container.height)
+
+    def get_selection(self, selection: Selection) -> tuple[str, str] | None:
+        width = self.size.width or 58
+        height = self.size.height or 22
+        plain = compose_overlay_canvas(self._overlay, width=width, height=height)
+        return selection.extract(plain.plain), "\n"
 
     def render(self) -> Text:
         width = self.size.width or 58
@@ -197,7 +208,9 @@ class HeybeTUI(App[list[str] | None]):
         Binding("ctrl+f", "focus_search", "Search", show=False),
         Binding("escape", "go_back", "Back", show=False),
         Binding("ctrl+r", "run_selected", "Run", show=False),
-        Binding("ctrl+c", "quit_tui", "Quit", show=False, priority=True),
+        Binding("ctrl+y", "copy", "Copy", show=False, priority=True),
+        Binding("super+c", "copy", "Copy", show=False, priority=True),
+        Binding("ctrl+c", "copy_or_cancel", "Copy / Cancel", show=False, priority=True),
     ]
 
     def __init__(self, root_app: Any) -> None:
@@ -249,6 +262,8 @@ class HeybeTUI(App[list[str] | None]):
             actions = Text()
             actions.append("^R ", style="bold #9be7ff")
             actions.append("run  ", style="#7583a9")
+            actions.append("^Y ", style="bold #9be7ff")
+            actions.append("copy  ", style="#7583a9")
             actions.append("^C ", style="bold #9be7ff")
             actions.append("quit", style="#7583a9")
             yield Static(actions, id="footer-actions")
@@ -639,7 +654,27 @@ class HeybeTUI(App[list[str] | None]):
             return
         self.exit(result=[*self._selected.full_path, *extra_args])
 
-    def action_quit_tui(self) -> None:
+    def _copy_selection(self) -> bool:
+        selected = self.screen.get_selected_text()
+        if not selected:
+            return False
+        self.copy_to_clipboard(selected)
+        self.notify("Copied selected text.")
+        return True
+
+    def action_copy(self) -> None:
+        if self._copy_selection():
+            return
+        command_line = self._current_command_line()
+        if command_line is None:
+            self.notify("Select text to copy.")
+            return
+        self.copy_to_clipboard(command_line)
+        self.notify("Copied command line.")
+
+    def action_copy_or_cancel(self) -> None:
+        if self._copy_selection():
+            return
         self.exit(None)
 
 

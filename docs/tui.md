@@ -51,9 +51,12 @@ pane.*
 | `/` or `Ctrl+F` | Focus the search box |
 | `Tab` | Move focus between the list, detail pane, arguments, and search |
 | `PageUp` / `PageDown` | Scroll the focused command detail pane |
-| `Ctrl+C` | Cancel without running a command and exit with status `130` |
+| `Ctrl+C` | Copy selected text, or cancel and exit with status `130` when nothing is selected |
+| `Ctrl+Y` / `Cmd+C` | Copy selected text, or copy the current command line when nothing is selected |
 
-Long command details also respond to the mouse wheel.
+Drag with the mouse to select text, then press `Ctrl+C` or `Ctrl+Y`. Detail
+pane selections exclude the ASCII-art logo. Long command details also respond
+to the mouse wheel.
 
 ## Search
 

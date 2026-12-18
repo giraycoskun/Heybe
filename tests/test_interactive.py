@@ -9,12 +9,14 @@ from typing import Any
 from rich.text import Text
 from textual.containers import VerticalScroll
 from textual.content import Content
+from textual.geometry import Offset
+from textual.selection import Selection
 from textual.widgets import Input, OptionList, Static
 
 from heybe.cli import app
 from heybe.core.registry import module_specs
 from heybe.ui import tui as tui_module
-from heybe.ui.ascii_logo import compose_logo_canvas, logo_ascii_text
+from heybe.ui.ascii_logo import compose_logo_canvas, compose_overlay_canvas, logo_ascii_text
 from heybe.ui.menu import collect_commands, collect_groups
 from heybe.ui.tui import DetailCanvas, HeybeTUI
 
@@ -90,6 +92,13 @@ def test_ascii_logo_and_detail_canvas():
     assert len(narrow_lines) == 12
     assert all(len(line) == 35 for line in narrow_lines)
     assert "hello world" in narrow.plain
+
+    overlay = compose_overlay_canvas(Text("hello world"), width=35, height=12)
+    overlay_lines = overlay.plain.splitlines()
+    assert len(overlay_lines) == 12
+    assert all(len(line) == 35 for line in overlay_lines)
+    assert "hello world" in overlay.plain
+    assert "%" not in overlay.plain and "@" not in overlay.plain
 
 
 def test_tui_detail_scrolls_long_command_at_narrow_terminal():
@@ -220,6 +229,42 @@ def test_tui_groups_and_parameter_defaults():
             assert tui.view == "groups"
             assert tui.selected_command is None
             assert arg_input.disabled
+
+    asyncio.run(scenario())
+
+
+def test_tui_copies_selection_and_command_preview():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            await _enter_group(tui, pilot, "dev")
+            detail = tui.query_one("#command-detail", DetailCanvas)
+            tui.screen.selections = {detail: Selection(Offset(1, 1), Offset(13, 1))}
+            await pilot.pause()
+            assert tui.screen.get_selected_text() == "dev / secret"
+            tui.screen.selections = {}
+            await pilot.pause()
+
+            preview = tui.query_one("#command-preview", Static)
+            await pilot.mouse_down(preview, offset=(0, 0))
+            await pilot.mouse_up(preview, offset=(7, 0))
+            await pilot.pause()
+            selected = tui.screen.get_selected_text()
+            assert selected is not None
+            assert selected.strip() == "preview"
+
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert tui.clipboard == selected
+            assert tui.is_running
+
+            tui.screen.selections = {}
+            await pilot.pause()
+            await pilot.press("ctrl+y")
+            await pilot.pause()
+            assert tui.clipboard == "heybe dev secret"
+            assert tui.is_running
 
     asyncio.run(scenario())
 
