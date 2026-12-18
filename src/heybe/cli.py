@@ -1,0 +1,193 @@
+"""Root Heybe CLI application and global options."""
+
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+
+from heybe import __version__
+from heybe.core.registry import module_specs
+from heybe.core.runtime import Runtime, resolve_flag
+from heybe.core.typer_utils import HeybeTyper
+from heybe.ui.console import is_interactive_terminal
+from heybe.ui.menu import choose_command
+
+TAGLINE = "A personal toolkit for everyday commands and automation."
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"heybe {__version__}")
+        raise typer.Exit(0)
+
+
+app = HeybeTyper(
+    name="heybe",
+    help=f"{TAGLINE}\n\nRun `heybe` in a terminal to open the interactive menu.",
+    invoke_without_command=True,
+    add_completion=True,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+
+
+def _resolved_flags(
+    *,
+    verbose: bool | None,
+    quiet: bool | None,
+    json_output: bool | None,
+    no_color: bool | None,
+    no_input: bool | None,
+    dry_run: bool | None,
+    env: dict[str, str],
+) -> dict[str, bool]:
+    return {
+        "verbose": resolve_flag(verbose, env, "HEYBE_VERBOSE"),
+        "quiet": resolve_flag(quiet, env, "HEYBE_QUIET"),
+        "json_output": resolve_flag(json_output, env, "HEYBE_JSON"),
+        "no_color": resolve_flag(no_color, env, "HEYBE_NO_COLOR") or bool(env.get("NO_COLOR")),
+        "no_input": resolve_flag(no_input, env, "HEYBE_NO_INPUT"),
+        "dry_run": resolve_flag(dry_run, env, "HEYBE_DRY_RUN"),
+    }
+
+
+def _global_argv(runtime: Runtime) -> list[str]:
+    argv: list[str] = []
+    if runtime.verbose:
+        argv.append("--verbose")
+    if runtime.quiet:
+        argv.append("--quiet")
+    if runtime.no_color:
+        argv.append("--no-color")
+    if runtime.no_input:
+        argv.append("--no-input")
+    if runtime.dry_run:
+        argv.append("--dry-run")
+    if runtime.explicit_config_path is not None:
+        argv.extend(["--config", str(runtime.explicit_config_path)])
+    return argv
+
+
+def _json_help_payload() -> dict[str, Any]:
+    return {
+        "name": "heybe",
+        "version": __version__,
+        "tagline": TAGLINE,
+        "commands": [{"name": spec.name, "summary": spec.summary} for spec in module_specs()],
+    }
+
+
+@app.callback()
+def main(
+    ctx: typer.Context,
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_version_callback,
+            is_eager=True,
+            expose_value=False,
+            help="Show the version and exit.",
+        ),
+    ] = False,
+    verbose: Annotated[
+        bool | None,
+        typer.Option("--verbose", "-v", is_flag=True, help="Enable verbose diagnostics on stderr."),
+    ] = None,
+    quiet: Annotated[
+        bool | None,
+        typer.Option("--quiet", "-q", is_flag=True, help="Suppress informational output."),
+    ] = None,
+    json_output: Annotated[
+        bool | None,
+        typer.Option("--json", is_flag=True, help="Emit machine-readable JSON to stdout."),
+    ] = None,
+    no_color: Annotated[
+        bool | None,
+        typer.Option("--no-color", is_flag=True, help="Disable colored output."),
+    ] = None,
+    no_input: Annotated[
+        bool | None,
+        typer.Option("--no-input", is_flag=True, help="Never prompt for input or open menus."),
+    ] = None,
+    dry_run: Annotated[
+        bool | None,
+        typer.Option(
+            "--dry-run", is_flag=True, help="Show what would happen without side effects."
+        ),
+    ] = None,
+    config: Annotated[
+        str | None,
+        typer.Option("--config", metavar="PATH", help="Path to config.toml."),
+    ] = None,
+) -> None:
+    """Root command callback."""
+
+    env = dict(os.environ)
+    flags = _resolved_flags(
+        verbose=verbose,
+        quiet=quiet,
+        json_output=json_output,
+        no_color=no_color,
+        no_input=no_input,
+        dry_run=dry_run,
+        env=env,
+    )
+    config_override = Path(config).expanduser() if config else None
+
+    if ctx.invoked_subcommand is None:
+        interactive = (
+            is_interactive_terminal() and not flags["no_input"] and not flags["json_output"]
+        )
+        if not interactive:
+            if flags["json_output"]:
+                sys.stdout.write(
+                    json.dumps(_json_help_payload(), indent=2, ensure_ascii=False) + "\n"
+                )
+                sys.stdout.flush()
+            else:
+                typer.echo(ctx.get_help())
+            return
+        runtime = Runtime.create(
+            env=env,
+            config_override=config_override,
+            **flags,
+        )
+        ctx.obj = runtime
+        try:
+            selection = choose_command(app)
+        except KeyboardInterrupt:
+            runtime.output.error("Cancelled.")
+            raise typer.Exit(130) from None
+        if selection is None:
+            return
+        dispatch_args = [*_global_argv(runtime), *selection]
+        try:
+            app(args=dispatch_args)
+        except SystemExit as exc:
+            code = exc.code
+            if code is None:
+                code = 0
+            if not isinstance(code, int):
+                code = 1
+            raise typer.Exit(code) from None
+        return
+
+    runtime = Runtime.create(
+        env=env,
+        config_override=config_override,
+        **flags,
+    )
+    ctx.obj = runtime
+
+
+def _register_modules() -> None:
+    for spec in module_specs():
+        app.add_typer(spec.load_app(), name=spec.name)
+
+
+_register_modules()

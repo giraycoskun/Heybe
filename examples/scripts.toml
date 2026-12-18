@@ -1,0 +1,21 @@
+# Heybe custom scripts example
+# Copy to ~/.config/heybe/scripts.toml or register scripts with `heybe scripts add`.
+# Environment values may reference variables as ${NAME}; they are resolved at run time.
+
+[scripts.backup-notes]
+description = "Example Python script"
+path = "/path/to/scripts/backup_notes.py"
+interpreter = "python3"
+working_directory = "/path/to/working-directory"
+timeout = 120
+env = { BACKUP_MODE = "${HEYBE_BACKUP_MODE}" }
+
+[scripts.hello-bash]
+description = "Example Bash script"
+path = "/path/to/scripts/hello.sh"
+interpreter = "bash"
+timeout = 60
+
+[scripts.direct-executable]
+description = "Example executable script with a shebang"
+path = "/path/to/scripts/status-report"

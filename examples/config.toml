@@ -1,0 +1,30 @@
+# Heybe example configuration
+# Copy this file to ~/.config/heybe/config.toml (or use `heybe config init`).
+
+[media]
+# Number of media files processed concurrently.
+concurrency = 2
+
+[notify]
+# HTTP timeout in seconds for Discord webhook requests.
+discord_timeout = 10.0
+
+[jobs]
+# Default timeout in seconds when jobs.toml omits `timeout`.
+default_timeout = 300
+# Delete history rows (and referenced logs) older than this many days.
+history_retention_days = 30
+# Keep at most this many history rows.
+history_max_entries = 1000
+# Maximum bytes stored in a single job log file.
+log_max_bytes = 1048576
+
+[scripts]
+# Default timeout in seconds for registered scripts.
+default_timeout = 300
+
+[tools]
+# Optional explicit paths to external binaries. Leave commented to use PATH.
+# ffmpeg = "/usr/local/bin/ffmpeg"
+# ffprobe = "/usr/local/bin/ffprobe"
+# spotdl = "/usr/local/bin/spotdl"

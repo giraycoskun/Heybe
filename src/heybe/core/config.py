@@ -1,0 +1,226 @@
+"""Configuration models, loading, validation, and environment overrides."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from heybe.core.errors import ConfigurationError
+from heybe.core.redaction import redact_mapping
+from heybe.storage.toml import atomic_write_text, dumps_toml
+
+
+class MediaSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    concurrency: int = Field(default=2, ge=1, le=32)
+
+
+class NotifySettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    discord_timeout: float = Field(default=10.0, gt=0, le=300)
+
+
+class JobsSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    default_timeout: int = Field(default=300, ge=1, le=86_400)
+    history_retention_days: int = Field(default=30, ge=1, le=3650)
+    history_max_entries: int = Field(default=1000, ge=1, le=1_000_000)
+    log_max_bytes: int = Field(default=1_048_576, ge=64, le=100_000_000)
+
+
+class ScriptsSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    default_timeout: int = Field(default=300, ge=1, le=86_400)
+
+
+class ToolsSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ffmpeg: str | None = None
+    ffprobe: str | None = None
+    spotdl: str | None = None
+
+
+class HeybeConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    media: MediaSettings = Field(default_factory=MediaSettings)
+    notify: NotifySettings = Field(default_factory=NotifySettings)
+    jobs: JobsSettings = Field(default_factory=JobsSettings)
+    scripts: ScriptsSettings = Field(default_factory=ScriptsSettings)
+    tools: ToolsSettings = Field(default_factory=ToolsSettings)
+
+
+_ENV_OVERRIDES: dict[str, tuple[tuple[str, ...], str]] = {
+    "HEYBE_MEDIA_CONCURRENCY": (("media", "concurrency"), "int"),
+    "HEYBE_NOTIFY_DISCORD_TIMEOUT": (("notify", "discord_timeout"), "float"),
+    "HEYBE_JOBS_DEFAULT_TIMEOUT": (("jobs", "default_timeout"), "int"),
+    "HEYBE_JOBS_HISTORY_RETENTION_DAYS": (("jobs", "history_retention_days"), "int"),
+    "HEYBE_JOBS_HISTORY_MAX_ENTRIES": (("jobs", "history_max_entries"), "int"),
+    "HEYBE_JOBS_LOG_MAX_BYTES": (("jobs", "log_max_bytes"), "int"),
+    "HEYBE_SCRIPTS_DEFAULT_TIMEOUT": (("scripts", "default_timeout"), "int"),
+    "HEYBE_TOOLS_FFMPEG": (("tools", "ffmpeg"), "str"),
+    "HEYBE_TOOLS_FFPROBE": (("tools", "ffprobe"), "str"),
+    "HEYBE_TOOLS_SPOTDL": (("tools", "spotdl"), "str"),
+}
+
+DEFAULT_CONFIG_TOML = """# Heybe configuration
+# Values below are the built-in defaults. Edit and run `heybe config validate`.
+
+[media]
+# Number of media files processed concurrently.
+concurrency = 2
+
+[notify]
+# HTTP timeout in seconds for Discord webhook requests.
+discord_timeout = 10.0
+
+[jobs]
+# Default timeout in seconds for a job when jobs.toml omits `timeout`.
+default_timeout = 300
+# Delete history rows (and referenced logs) older than this many days.
+history_retention_days = 30
+# Keep at most this many history rows.
+history_max_entries = 1000
+# Maximum bytes stored in a single job log file.
+log_max_bytes = 1048576
+
+[scripts]
+# Default timeout in seconds for registered scripts.
+default_timeout = 300
+
+[tools]
+# Optional explicit paths to external binaries. Leave commented to use PATH.
+# ffmpeg = "/usr/local/bin/ffmpeg"
+# ffprobe = "/usr/local/bin/ffprobe"
+# spotdl = "/usr/local/bin/spotdl"
+"""
+
+DEFAULT_JOBS_TOML = """# Heybe scheduled jobs
+# Define jobs under [jobs.<name>] tables. See docs/scheduling.md.
+# Example:
+#
+# [jobs.disk-report]
+# description = "Daily disk report"
+# command = ["system", "disk"]
+# schedule = "0 9 * * *"
+# enabled = true
+# timeout = 60
+# prevent_overlap = true
+"""
+
+DEFAULT_SCRIPTS_TOML = """# Heybe custom scripts
+# Define scripts under [scripts.<name>] tables or use `heybe scripts add`.
+# See examples/scripts.toml.
+"""
+
+
+def _format_pydantic_errors(exc: ValidationError) -> str:
+    lines: list[str] = []
+    for error in exc.errors():
+        location = ".".join(str(part) for part in error.get("loc", ())) or "<root>"
+        lines.append(f"{location}: {error.get('msg', 'invalid value')}")
+    return "; ".join(lines)
+
+
+def _set_nested(data: dict[str, Any], keys: tuple[str, ...], value: Any) -> None:
+    current = data
+    for key in keys[:-1]:
+        existing = current.get(key)
+        if existing is None:
+            existing = {}
+            current[key] = existing
+        if not isinstance(existing, dict):
+            raise ConfigurationError(
+                f"Invalid configuration: expected a table at '{key}' while applying environment overrides."
+            )
+        current = existing
+    current[keys[-1]] = value
+
+
+def _env_value(raw: str, value_type: str) -> Any:
+    if value_type == "int":
+        try:
+            return int(raw)
+        except ValueError as exc:
+            raise ConfigurationError(f"Expected an integer value, got {raw!r}.") from exc
+    if value_type == "float":
+        try:
+            return float(raw)
+        except ValueError as exc:
+            raise ConfigurationError(f"Expected a numeric value, got {raw!r}.") from exc
+    return raw
+
+
+def load_config(path: Path, env: Mapping[str, str] | None = None) -> HeybeConfig:
+    """Load TOML config, apply environment overrides, and validate."""
+
+    env = os.environ if env is None else env
+    data: dict[str, Any] = {}
+    if path.exists():
+        if not path.is_file():
+            raise ConfigurationError(f"Configuration path is not a file: {path}")
+        try:
+            raw = tomllib.loads(path.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError as exc:
+            raise ConfigurationError(f"Invalid TOML in {path}: {exc}") from exc
+        except OSError as exc:
+            raise ConfigurationError(f"Could not read configuration {path}: {exc}") from exc
+        if not isinstance(raw, dict):
+            raise ConfigurationError(f"Configuration root must be a table: {path}")
+        data = dict(raw)
+
+    for env_name, (keys, value_type) in _ENV_OVERRIDES.items():
+        if env_name not in env:
+            continue
+        raw_value = env[env_name].strip()
+        if not raw_value:
+            continue
+        try:
+            value = _env_value(raw_value, value_type)
+        except ConfigurationError as exc:
+            raise ConfigurationError(f"{env_name}: {exc.message}") from exc
+        _set_nested(data, keys, value)
+
+    try:
+        return HeybeConfig.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigurationError(
+            f"Invalid configuration in {path if path.exists() else 'environment'}: "
+            f"{_format_pydantic_errors(exc)}"
+        ) from exc
+
+
+def config_to_dict(config: HeybeConfig) -> dict[str, Any]:
+    """Return a JSON/TOML-friendly effective configuration mapping."""
+
+    data = config.model_dump(mode="json", exclude_none=True)
+    redacted = redact_mapping(data)
+    assert isinstance(redacted, dict)
+    return redacted
+
+
+def config_to_toml(config: HeybeConfig) -> str:
+    return dumps_toml(config_to_dict(config))
+
+
+def init_text_file(path: Path, template: str, *, force: bool = False, label: str = "File") -> Path:
+    if path.exists() and not force:
+        raise ConfigurationError(
+            f"{label} already exists: {path}",
+            hint="Use --force to overwrite it.",
+        )
+    atomic_write_text(path, template)
+    return path
+
+
+def validate_config_file(path: Path, env: Mapping[str, str] | None = None) -> HeybeConfig:
+    if not path.exists():
+        raise ConfigurationError(
+            f"Configuration file does not exist: {path}",
+            hint="Run 'heybe config init' to create it.",
+        )
+    return load_config(path, env)

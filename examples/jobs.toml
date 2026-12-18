@@ -1,0 +1,26 @@
+# Heybe scheduled jobs example
+# Copy to ~/.config/heybe/jobs.toml (or run `heybe config init --jobs`).
+
+[jobs.disk-report]
+description = "Daily disk report"
+command = ["system", "disk"]
+schedule = "0 9 * * *"
+enabled = true
+timeout = 60
+prevent_overlap = true
+
+[jobs.system-report]
+description = "Weekly machine report"
+command = ["system", "report"]
+schedule = "0 18 * * 1"
+enabled = true
+timeout = 120
+prevent_overlap = true
+
+[jobs.large-files]
+description = "Find large files in the home directory"
+command = ["files", "largest", "/home", "--limit", "20"]
+schedule = "*/30 * * * *"
+enabled = false
+timeout = 300
+prevent_overlap = true

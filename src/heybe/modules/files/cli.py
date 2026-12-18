@@ -1,0 +1,131 @@
+"""CLI definitions for read-only filesystem utilities."""
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from heybe.core.typer_utils import execute_action, new_group, runtime_from_context
+from heybe.modules.files.service import (
+    DuplicateResult,
+    LargestResult,
+    checksum_file,
+    duplicates_to_dict,
+    find_duplicates,
+    find_largest,
+    largest_to_dict,
+)
+from heybe.ui.format import format_bytes
+
+
+def _render_largest(result: LargestResult) -> object:
+    from rich.table import Table
+
+    table = Table(title=f"Largest files under {result.root}")
+    table.add_column("#", justify="right", style="dim")
+    table.add_column("Size", justify="right", style="green")
+    table.add_column("Path", style="cyan")
+    if not result.files:
+        table.add_row("-", "-", "No files found.")
+    for index, item in enumerate(result.files, start=1):
+        table.add_row(str(index), format_bytes(item.size_bytes), str(item.path))
+    return table
+
+
+def _render_duplicates(result: DuplicateResult) -> object:
+    from rich.table import Table
+    from rich.text import Text
+
+    if not result.groups:
+        return Text("No duplicate files found.", style="green")
+    table = Table(title=f"Duplicate files under {result.root}")
+    table.add_column("Size", justify="right", style="green")
+    table.add_column("SHA-256", style="dim")
+    table.add_column("Files", style="cyan")
+    for group in result.groups:
+        table.add_row(
+            format_bytes(group.size_bytes),
+            group.sha256[:16] + "…",
+            "\n".join(str(path) for path in group.files),
+        )
+    return table
+
+
+def _create_app() -> typer.Typer:
+    app = new_group(
+        "files", "Read-only filesystem utilities: largest files, duplicates, checksums."
+    )
+
+    @app.command("largest")
+    def files_largest(
+        ctx: typer.Context,
+        path: Annotated[str, typer.Argument(help="Directory or file to scan.")],
+        limit: Annotated[
+            int,
+            typer.Option("--limit", "-n", help="Number of files to show.", min=1),
+        ] = 20,
+    ) -> None:
+        """List the largest files beneath PATH."""
+
+        runtime = runtime_from_context(ctx)
+        result = execute_action(runtime, lambda: find_largest(path, limit=limit))
+        if runtime.json_output:
+            runtime.output.emit_json(largest_to_dict(result))
+        else:
+            runtime.output.render(_render_largest(result))
+            if runtime.verbose:
+                runtime.output.debug(
+                    f"Scanned {result.total_scanned} files ({format_bytes(result.total_bytes)}), "
+                    f"skipped {result.skipped}."
+                )
+
+    @app.command("duplicates")
+    def files_duplicates(
+        ctx: typer.Context,
+        path: Annotated[str, typer.Argument(help="Directory or file to scan.")],
+    ) -> None:
+        """Find duplicate files beneath PATH."""
+
+        runtime = runtime_from_context(ctx)
+        result = execute_action(runtime, lambda: find_duplicates(path))
+        if runtime.json_output:
+            runtime.output.emit_json(duplicates_to_dict(result))
+        else:
+            runtime.output.render(_render_duplicates(result))
+            if runtime.verbose:
+                runtime.output.debug(
+                    f"Scanned {result.total_scanned} files; "
+                    f"{result.duplicate_files} redundant files; "
+                    f"{format_bytes(result.reclaimable_bytes)} reclaimable."
+                )
+
+    @app.command("checksum")
+    def files_checksum(
+        ctx: typer.Context,
+        file: Annotated[Path, typer.Argument(help="File to hash.")],
+        algorithm: Annotated[
+            str,
+            typer.Option("--algorithm", "-a", help="Hash algorithm (e.g. sha256, sha1, md5)."),
+        ] = "sha256",
+    ) -> None:
+        """Compute a streaming checksum for FILE."""
+
+        runtime = runtime_from_context(ctx)
+        result = execute_action(runtime, lambda: checksum_file(file, algorithm=algorithm))
+        if runtime.json_output:
+            runtime.output.emit_json(
+                {
+                    "path": str(result.path),
+                    "algorithm": result.algorithm,
+                    "digest": result.digest,
+                    "size_bytes": result.size_bytes,
+                }
+            )
+        else:
+            runtime.output.line(f"{result.digest}  {result.path}")
+
+    return app
+
+
+def create_app() -> typer.Typer:
+    return _create_app()

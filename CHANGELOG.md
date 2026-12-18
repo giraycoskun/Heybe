@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to Heybe are documented in this file.
+
+## [0.1.0] - 2026-12-18
+
+### Added
+
+- Initial release of the Heybe CLI toolkit with a `src/` package layout,
+  Hatchling build backend, uv environment/lockfile support, and the `heybe`
+  console script.
+- Root Typer CLI with interactive Questionary menu, non-TTY help behavior,
+  shell completion support, global options (`--verbose`, `--quiet`, `--json`,
+  `--no-color`, `--no-input`, `--dry-run`, `--config`, `--version`, `--help`),
+  and global options accepted before or after commands.
+- Rich human output, machine-readable JSON output without ANSI/progress/prompts,
+  diagnostics on stderr, consistent exit codes, and graceful Ctrl+C handling.
+- XDG-based configuration with Pydantic validation, `tomllib` parsing,
+  environment overrides, defaults, `config init/show/validate/path/edit`
+  commands, and example configuration files.
+- Shared shell-free process runner with executable discovery, argument lists,
+  working directories, environment overrides, timeouts, captured and streamed
+  output, cancellation, dry-run support, sensitive-argument redaction,
+  structured results, and bounded concurrent batches.
+- Developer utilities: `dev secret`, `dev uuid`, `dev timestamp`,
+  `dev json format`, and `dev base64 encode/decode` with stdin support.
+- System utilities: `system disk`, `system memory`, and `system report` using
+  standard library helpers and psutil where portability benefits.
+- Filesystem utilities: read-only `files largest`, `files duplicates` (size
+  grouping before streaming hashes), and `files checksum`.
+- Optional external tool adapters and CLI for FFmpeg, FFprobe, and spotDL
+  inspection: `tools list`, `tools doctor`, `tools ffmpeg version`,
+  `tools spotdl version`, and `tools spotdl help`.
+- Media utilities wrapping local files with FFmpeg/FFprobe: `media info`,
+  `media convert`, `media compress` presets, `media thumbnail`, and
+  `media subtitles list/extract`, including batch inputs, configurable
+  concurrency, dry-run previews, no default overwrites, and temporary output
+  cleanup on failures.
+- Notification provider interface with a Discord webhook provider, environment
+  credential resolution, HTTP timeouts, status/rate-limit handling, dry runs,
+  and `notify discord` / `notify providers` commands.
+- Custom script registration in `scripts.toml` with Python/Bash/executable
+  support, explicit interpreters and argument lists, working directories,
+  `${VAR}` environment references, timeouts, descriptions, argument forwarding,
+  and removal that never deletes the original script.
+- Scheduled jobs defined in `jobs.toml`, validated cron subset (minute
+  intervals, daily, weekly), common internal job runner, per-job locking,
+  native systemd user service/timer and launchd user agent planners, idempotent
+  synchronization, dry-run sync, enable/disable commands, and scheduler
+  ownership guards.
+- SQLite execution history with UTC timestamps, sanitized errors and log
+  references, `jobs history`, `jobs logs`, configurable retention, and bounded
+  sanitized log files.
+- Comprehensive pytest suite covering CLI/config/redaction/process/dev/system/
+  files/tools/notify/media/scripts/cron/schedulers/jobs/interactive behavior,
+  plus GitHub Actions CI for Linux and macOS.
+- Documentation: README, AGENTS.md, CONTRIBUTING.md, architecture, configuration,
+  scheduling, adding-a-command guides, and example TOML files.
+
+### Notes
+
+- External binaries remain optional and are never installed automatically.
+- spotDL integration is limited to local version/help inspection; automatic
+  music retrieval is intentionally not implemented.
+- Scheduling supports a deliberately small five-field cron subset and rejects
+  unsupported expressions instead of generating incorrect schedules.
+- No continuously running Heybe daemon is used; systemd user timers require a
+  working user systemd session (enable lingering for logged-out execution) and
+  launchd agents require a macOS GUI login session.

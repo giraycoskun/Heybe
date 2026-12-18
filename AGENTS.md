@@ -1,0 +1,77 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+## Project
+
+Heybe is a Python 3.13 Typer-based personal CLI toolkit. The package uses a
+`src/` layout with Hatchling packaging and uv for environment management.
+Modules are registered in `src/heybe/core/registry.py`; the interactive menu is
+built from the same Typer command tree as the CLI.
+
+## Commands
+
+```bash
+uv sync
+uv run heybe --help
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run pytest
+uv build
+```
+
+Run all five checks before declaring work complete. Use `uv run ruff format .`
+to format.
+
+## Architecture rules
+
+- Keep CLI parsing in `modules/*/cli.py`; put business logic in adjacent
+  service/model modules that do not import Typer and are callable independently.
+- Do not put prompts, Rich rendering, `typer.Exit`, or `sys.exit` in business
+  logic. Raise `HeybeError` subclasses from `core/errors.py` and convert them
+  with `execute_action` at the CLI boundary.
+- Commands take `ctx: typer.Context` first, obtain the runtime with
+  `runtime_from_context(ctx)`, and use `new_group(...)` / `HeybeTyper` so global
+  options work before and after subcommands. Do not add
+  `from __future__ import annotations` to CLI modules; Typer 0.29 needs evaluated
+  `Annotated` option annotations.
+- Use the shared `ProcessRunner` in `core/process.py` for external commands.
+  Never invoke a shell or interpolate user input into shell command strings.
+- Use `core/redaction.py` helpers whenever arguments, errors, output, logs,
+  history, or configuration might contain credentials or webhook URLs.
+- Keep external tools optional; never auto-install them or run dependency checks
+  at import/startup time. Lazily import heavy/optional libraries (for example
+  `httpx`, `psutil`, `questionary`, Rich renderers) where practical.
+- Configuration follows CLI > environment > TOML > defaults precedence. Add new
+  settings to `core/config.py`, env overrides there, and documentation/examples.
+- History is SQLite via `storage/history.py` with UTC timestamps. Logs are
+  sanitized and bounded; retention is configurable.
+- Scheduler backends must remain idempotent and manage only Heybe-owned files
+  (`heybe-job-*` systemd units, `com.heybe.job.*.plist` launchd agents).
+- Business logic and config models must validate untrusted input and raise
+  clear, sanitized errors.
+
+## Tests
+
+- Use pytest; invoke the CLI with `typer.testing.CliRunner` through the fixtures
+  in `tests/conftest.py`. Those fixtures isolate XDG paths and clear `HEYBE_*`
+  variables.
+- Use temporary directories (`tmp_path`) for filesystem, scripts, jobs,
+  scheduler, and history tests. Use fake executables or mocked transports.
+- Never send real Discord notifications, perform network requests, or register
+  or activate real systemd/launchd jobs in tests.
+- For scheduler CLI tests set `HEYBE_SCHEDULER_BACKEND=systemd|launchd`,
+  `HEYBE_SYSTEMD_USER_DIR`, `HEYBE_LAUNCHD_AGENTS_DIR`, and put mocked
+  `systemctl`/`launchctl` scripts first on `PATH`.
+- For job runner tests use `HEYBE_EXECUTABLE` with a fake executable to observe
+  exact arguments and control stdout/stderr/exit/timeout without spawning a
+  real Heybe process.
+- Prefer extending existing test files; cover JSON validity, exit codes, error
+  sanitization, boundary cases, and dry-run behavior.
+
+## Documentation
+
+Update `README.md`, `CHANGELOG.md`, and relevant `docs/*.md` and `examples/*.toml`
+when behavior changes. `docs/adding-a-command.md` is the reference for adding
+modules and adapters.

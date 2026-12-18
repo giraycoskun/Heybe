@@ -1,0 +1,296 @@
+"""Tests for configuration paths, precedence, env overrides, and commands."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from heybe.core.config import (
+    DEFAULT_CONFIG_TOML,
+    HeybeConfig,
+    config_to_dict,
+    config_to_toml,
+    init_text_file,
+    load_config,
+)
+from heybe.core.errors import ConfigurationError
+from heybe.core.paths import AppPaths
+from tests.helpers import parse_json
+
+
+def test_xdg_paths_resolution(tmp_path):
+    env = {
+        "HOME": str(tmp_path / "home"),
+        "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
+        "XDG_DATA_HOME": str(tmp_path / "data"),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+        "XDG_CACHE_HOME": str(tmp_path / "cache"),
+    }
+    paths = AppPaths.from_env(env)
+    assert paths.config_file == tmp_path / "cfg" / "heybe" / "config.toml"
+    assert paths.jobs_file == tmp_path / "cfg" / "heybe" / "jobs.toml"
+    assert paths.scripts_file == tmp_path / "cfg" / "heybe" / "scripts.toml"
+    assert paths.history_db == tmp_path / "data" / "heybe" / "history.db"
+    assert paths.logs_dir == tmp_path / "state" / "heybe" / "logs"
+    assert paths.locks_dir == tmp_path / "state" / "heybe" / "locks"
+    assert paths.cache_dir == tmp_path / "cache" / "heybe"
+    assert paths.systemd_dir == tmp_path / "cfg" / "systemd" / "user"
+    assert paths.launchd_dir == tmp_path / "home" / "Library" / "LaunchAgents"
+
+    overridden = AppPaths.from_env(
+        {
+            **env,
+            "HEYBE_CONFIG": str(tmp_path / "special.toml"),
+            "HEYBE_JOBS_FILE": str(tmp_path / "jobs.toml"),
+            "HEYBE_SCRIPTS_FILE": str(tmp_path / "scripts.toml"),
+            "HEYBE_HISTORY_DB": str(tmp_path / "history.db"),
+            "HEYBE_LOGS_DIR": str(tmp_path / "logs"),
+            "HEYBE_SYSTEMD_USER_DIR": str(tmp_path / "systemd"),
+            "HEYBE_LAUNCHD_AGENTS_DIR": str(tmp_path / "agents"),
+        },
+        config_override=tmp_path / "cli.toml",
+    )
+    assert overridden.config_file == tmp_path / "cli.toml"
+    assert overridden.jobs_file == tmp_path / "jobs.toml"
+    assert overridden.scripts_file == tmp_path / "scripts.toml"
+    assert overridden.history_db == tmp_path / "history.db"
+    assert overridden.logs_dir == tmp_path / "logs"
+    assert overridden.systemd_dir == tmp_path / "systemd"
+    assert overridden.launchd_dir == tmp_path / "agents"
+
+
+def test_xdg_defaults_when_unset(tmp_path):
+    env = {"HOME": str(tmp_path / "home")}
+    paths = AppPaths.from_env(env)
+    home = tmp_path / "home"
+    assert paths.config_file == home / ".config" / "heybe" / "config.toml"
+    assert paths.history_db == home / ".local" / "share" / "heybe" / "history.db"
+    assert paths.logs_dir == home / ".local" / "state" / "heybe" / "logs"
+    assert paths.cache_dir == home / ".cache" / "heybe"
+
+
+def test_missing_config_returns_defaults(tmp_path):
+    config = load_config(tmp_path / "missing.toml", env={})
+    assert config == HeybeConfig()
+    assert config.media.concurrency == 2
+
+
+def test_toml_and_env_overrides(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text(
+        "[media]\nconcurrency = 3\n[notify]\ndiscord_timeout = 5.0\n[tools]\nffmpeg = '/from/toml'\n",
+        encoding="utf-8",
+    )
+    config = load_config(path, env={})
+    assert config.media.concurrency == 3
+    assert config.notify.discord_timeout == 5.0
+    assert config.tools.ffmpeg == "/from/toml"
+
+    config = load_config(
+        path,
+        env={
+            "HEYBE_MEDIA_CONCURRENCY": "4",
+            "HEYBE_NOTIFY_DISCORD_TIMEOUT": "2.5",
+            "HEYBE_TOOLS_FFMPEG": "/from/env",
+            "HEYBE_JOBS_HISTORY_MAX_ENTRIES": "7",
+        },
+    )
+    assert config.media.concurrency == 4
+    assert config.notify.discord_timeout == 2.5
+    assert config.tools.ffmpeg == "/from/env"
+    assert config.jobs.history_max_entries == 7
+
+
+def test_invalid_config_reports_errors(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text("[media]\nconcurrency = 999\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={})
+    assert "media.concurrency" in exc_info.value.message
+
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={"HEYBE_MEDIA_CONCURRENCY": "abc"})
+    assert "HEYBE_MEDIA_CONCURRENCY" in exc_info.value.message
+
+    bad_toml = tmp_path / "bad.toml"
+    bad_toml.write_text("[media\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(bad_toml, env={})
+    assert "Invalid TOML" in exc_info.value.message
+
+
+def test_unknown_config_key_is_rejected(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text("[unknown]\nvalue = 1\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={})
+    assert "unknown" in exc_info.value.message
+
+
+def test_config_to_toml_roundtrip():
+    config = HeybeConfig()
+    text = config_to_toml(config)
+    parsed = tomllib.loads(text)
+    assert parsed["media"]["concurrency"] == 2
+    assert parsed["jobs"]["log_max_bytes"] == 1_048_576
+    assert config_to_dict(config)["notify"]["discord_timeout"] == 10.0
+
+
+def test_init_text_file_refuses_overwrite(tmp_path):
+    path = tmp_path / "file.txt"
+    init_text_file(path, "one")
+    with pytest.raises(ConfigurationError):
+        init_text_file(path, "two")
+    init_text_file(path, "two", force=True)
+    assert path.read_text() == "two"
+
+
+def test_config_commands_lifecycle(invoke, xdg_env, tmp_path, app_paths):
+    result = invoke(["config", "init"])
+    assert result.exit_code == 0
+    assert app_paths.config_file.exists()
+    assert app_paths.config_file.read_text(encoding="utf-8") == DEFAULT_CONFIG_TOML
+
+    second = invoke(["config", "init"])
+    assert second.exit_code == 2
+    assert "already exists" in second.stderr
+
+    forced = invoke(["config", "init", "--force", "--all"])
+    assert forced.exit_code == 0
+    assert app_paths.jobs_file.exists()
+    assert app_paths.scripts_file.exists()
+
+    show_json = invoke(["config", "show", "--json"])
+    assert show_json.exit_code == 0
+    payload = parse_json(show_json)
+    assert payload["media"]["concurrency"] == 2
+
+    show_toml = invoke(["config", "show"])
+    assert show_toml.exit_code == 0
+    assert tomllib.loads(show_toml.stdout)["scripts"]["default_timeout"] == 300
+
+    validate = invoke(["config", "validate"])
+    assert validate.exit_code == 0
+    assert "valid" in validate.stdout.lower()
+
+    validate_json = invoke(["config", "validate", "--json"])
+    assert parse_json(validate_json)["valid"] is True
+
+    path_result = invoke(["config", "path"])
+    assert path_result.stdout.strip() == str(app_paths.config_file)
+
+    all_paths = invoke(["config", "path", "--all", "--json"])
+    all_payload = parse_json(all_paths)
+    assert all_payload["config_file"] == str(app_paths.config_file)
+    assert all_payload["history_db"] == str(app_paths.history_db)
+
+
+def test_config_init_dry_run_does_not_write(invoke, app_paths):
+    result = invoke(["config", "init", "--dry-run", "--json"])
+    assert result.exit_code == 0
+    payload = parse_json(result)
+    assert payload["dry_run"] is True
+    assert str(app_paths.config_file) in payload["created"]
+    assert not app_paths.config_file.exists()
+
+
+def test_config_validate_errors(invoke, app_paths):
+    missing = invoke(["config", "validate"])
+    assert missing.exit_code == 2
+    assert "does not exist" in missing.stderr
+
+    app_paths.config_file.parent.mkdir(parents=True, exist_ok=True)
+    app_paths.config_file.write_text("[media]\nconcurrency = 0\n", encoding="utf-8")
+    invalid = invoke(["config", "validate", "--json"])
+    assert invalid.exit_code == 2
+    assert invalid.stdout == ""
+    assert "HEYBE" not in invalid.stderr
+    assert json_error_message(invalid.stderr)
+
+
+def json_error_message(stderr: str) -> str:
+    import json
+
+    payload = json.loads(stderr)
+    return payload["error"]["message"]
+
+
+def test_media_concurrency_precedence_end_to_end(invoke, app_paths, tmp_path):
+    app_paths.config_file.parent.mkdir(parents=True, exist_ok=True)
+    app_paths.config_file.write_text("[media]\nconcurrency = 3\n", encoding="utf-8")
+    media = tmp_path / "clip.mov"
+    media.write_bytes(b"data")
+
+    from_config = invoke(["media", "convert", str(media), "--format", "mp4", "--dry-run", "--json"])
+    assert parse_json(from_config)["concurrency"] == 3
+
+    from_env = invoke(
+        ["media", "convert", str(media), "--format", "mp4", "--dry-run", "--json"],
+        env={"HEYBE_MEDIA_CONCURRENCY": "4"},
+    )
+    assert parse_json(from_env)["concurrency"] == 4
+
+    from_cli = invoke(
+        [
+            "media",
+            "convert",
+            str(media),
+            "--format",
+            "mp4",
+            "--concurrency",
+            "5",
+            "--dry-run",
+            "--json",
+        ],
+        env={"HEYBE_MEDIA_CONCURRENCY": "4"},
+    )
+    assert parse_json(from_cli)["concurrency"] == 5
+
+
+def test_config_edit_with_fake_editor(invoke, app_paths, tmp_path, make_executable):
+    marker = tmp_path / "marker.txt"
+    editor = make_executable(
+        "fake-editor",
+        'printf "%s" "$1" > "$EDITOR_MARKER"\nexit 0\n',
+    )
+    result = invoke(
+        ["config", "edit"],
+        env={"EDITOR": str(editor), "EDITOR_MARKER": str(marker)},
+    )
+    assert result.exit_code == 0
+    assert marker.read_text(encoding="utf-8") == str(app_paths.config_file)
+    assert app_paths.config_file.exists()
+
+    no_editor = invoke(["config", "edit"], env={"EDITOR": "", "VISUAL": ""})
+    assert no_editor.exit_code == 2
+    assert "No editor" in no_editor.stderr
+
+    no_input = invoke(["config", "edit", "--no-input"], env={"EDITOR": str(editor)})
+    assert no_input.exit_code == 2
+
+    dry_run = invoke(["config", "edit", "--dry-run", "--json"], env={"EDITOR": str(editor)})
+    assert dry_run.exit_code == 0
+    payload = parse_json(dry_run)
+    assert payload["dry_run"] is True
+    assert payload["command"][0] == str(editor)
+
+    json_error = invoke(["config", "edit", "--json"], env={"EDITOR": str(editor)})
+    assert json_error.exit_code == 2
+
+
+def test_config_show_with_custom_path(invoke, tmp_path):
+    custom = tmp_path / "custom.toml"
+    custom.write_text("[scripts]\ndefault_timeout = 42\n", encoding="utf-8")
+    result = invoke(["config", "show", "--json", "--config", str(custom)])
+    assert result.exit_code == 0
+    assert parse_json(result)["scripts"]["default_timeout"] == 42
+
+
+def test_examples_config_is_valid():
+    example = Path(__file__).resolve().parents[1] / "examples" / "config.toml"
+    if not example.exists():
+        pytest.skip("examples/config.toml not created yet")
+    config = load_config(example, env={})
+    assert isinstance(config, HeybeConfig)
