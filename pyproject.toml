@@ -1,6 +1,6 @@
 [project]
 name = "heybe"
-version = "0.1.0"
+version = "0.1.1"
 description = "A personal toolkit for everyday commands and automation."
 readme = "README.md"
 requires-python = ">=3.13"
@@ -36,8 +36,8 @@ heybe = "heybe.cli:app"
 Homepage = "https://github.com/giraycoskun/Heybe"
 Repository = "https://github.com/giraycoskun/Heybe"
 Issues = "https://github.com/giraycoskun/Heybe/issues"
-Documentation = "https://github.com/giraycoskun/Heybe/tree/dev/docs"
-Changelog = "https://github.com/giraycoskun/Heybe/blob/dev/CHANGELOG.md"
+Documentation = "https://giraycoskun.github.io/Heybe/"
+Changelog = "https://github.com/giraycoskun/Heybe/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [

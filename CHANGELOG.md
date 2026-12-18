@@ -2,10 +2,18 @@
 
 All notable changes to Heybe are documented in this file.
 
-## [Unreleased]
+## [0.1.1] - 2026-12-18
 
 ### Added
 
+- New logo assets (`docs/assets/logo.svg` and `logo.png`) and a concise README
+  with badges, current project status, installation, quick start, and links to
+  the documentation site.
+- Dedicated documentation pages for each command module and integration:
+  `dev`, `media`, `music`, `files`, `system`, `notify`, `scripts`, `jobs`,
+  `tools`, and `configuration`.
+- `Docs` GitHub Actions workflow that builds MkDocs Material with `--strict`
+  and deploys to GitHub Pages from `main`.
 - New `music` module for spotDL playlist folders and library synchronization:
   `heybe music create NAME QUERY` creates a playlist folder inside the music
   library, writes its `.spotdl` sync file, and runs the initial sync;
@@ -23,9 +31,11 @@ All notable changes to Heybe are documented in this file.
 
 ### Changed
 
+- Bumped the package version to `0.1.1`.
 - PyPI package metadata now includes project URLs, keywords, classifiers,
-  an SPDX license expression, the `py.typed` marker, and absolute GitHub links
-  in the README description.
+  an SPDX license expression, the `py.typed` marker, and absolute links in the
+  README description; the Documentation URL points to GitHub Pages.
+- Documented the MIT license in the README and documentation site footer.
 - Installation docs now show `uv tool install heybe`, `pipx install heybe`, and
   `pip` in addition to installing from a local checkout.
 
