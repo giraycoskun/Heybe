@@ -49,8 +49,11 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
   invocation time.
 - **Output and errors:** `ui/console.py` keeps human results on stdout and
   diagnostics on stderr. JSON mode disables Rich, ANSI, prompts and progress.
-  Exit codes are `0` success, `1` runtime, `2` usage/config, `3` missing tool,
-  `4` timeout, `130` interrupted.
+  Long-running human commands show Rich progress bars on stderr with deferred
+  totals, elapsed time, and optional byte/speed units; streamed output is
+  printed above active bars. `--quiet`, `--dry-run`, `--no-color`, and non-TTY
+  stderr suppress progress. Exit codes are `0` success, `1` runtime, `2`
+  usage/config, `3` missing tool, `4` timeout, `130` interrupted.
 - **Redaction:** `core/redaction.py` masks sensitive options, webhook URLs,
   authorization headers, bearer tokens and query secrets in errors, logs,
   history and configuration output.

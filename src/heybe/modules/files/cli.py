@@ -68,7 +68,12 @@ def _create_app() -> typer.Typer:
         """List the largest files beneath PATH."""
 
         runtime = runtime_from_context(ctx)
-        result = execute_action(runtime, lambda: find_largest(path, limit=limit))
+
+        def action():
+            with runtime.output.progress(f"Scanning {path}", total=None, transient=True):
+                return find_largest(path, limit=limit)
+
+        result = execute_action(runtime, action)
         if runtime.json_output:
             runtime.output.emit_json(largest_to_dict(result))
         else:
@@ -87,7 +92,18 @@ def _create_app() -> typer.Typer:
         """Find duplicate files beneath PATH."""
 
         runtime = runtime_from_context(ctx)
-        result = execute_action(runtime, lambda: find_duplicates(path))
+
+        def action() -> DuplicateResult:
+            with runtime.output.progress(
+                f"Finding duplicates in {path}", total=None, transient=True
+            ) as progress:
+                return find_duplicates(
+                    path,
+                    on_total=progress.set_total,
+                    on_complete=lambda _candidate: progress.advance(),
+                )
+
+        result = execute_action(runtime, action)
         if runtime.json_output:
             runtime.output.emit_json(duplicates_to_dict(result))
         else:
@@ -111,7 +127,19 @@ def _create_app() -> typer.Typer:
         """Compute a streaming checksum for FILE."""
 
         runtime = runtime_from_context(ctx)
-        result = execute_action(runtime, lambda: checksum_file(file, algorithm=algorithm))
+
+        def action():
+            with runtime.output.progress(
+                f"Hashing {file}", total=None, transient=True, unit="bytes"
+            ) as progress:
+                return checksum_file(
+                    file,
+                    algorithm=algorithm,
+                    on_total=progress.set_total,
+                    on_bytes_read=progress.advance,
+                )
+
+        result = execute_action(runtime, action)
         if runtime.json_output:
             runtime.output.emit_json(
                 {

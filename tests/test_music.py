@@ -440,6 +440,83 @@ def test_music_sync_all_discovers_and_syncs_library(invoke: Any, music_env: Musi
     assert len(_read_log(music_env.log)) == 2
 
 
+def test_music_sync_reports_progress_callbacks(music_env: MusicEnv, tmp_path: Path) -> None:
+    import os
+
+    from heybe.core.process import ProcessRunner
+    from heybe.integrations.spotdl import SpotDLAdapter
+
+    alpha = music_env.library / "Alpha"
+    alpha.mkdir(parents=True)
+    (alpha / "Alpha.spotdl").write_text("{}", encoding="utf-8")
+    beta = music_env.library / "Beta"
+    beta.mkdir(parents=True)
+    (beta / "Beta.spotdl").write_text("{}", encoding="utf-8")
+
+    runner = ProcessRunner(base_env={**os.environ, **music_env.env})
+    spotdl = SpotDLAdapter(runner=runner, path_override=str(music_env.spotdl))
+
+    totals: list[int] = []
+    completed: list[str] = []
+    report = music_service.sync_library(
+        library=music_env.library,
+        spotdl=spotdl,
+        runner=runner,
+        on_total=totals.append,
+        on_complete=lambda result: completed.append(result.playlist),
+    )
+    assert report.operation == "sync-all"
+    assert totals == [2]
+    assert completed == ["Alpha", "Beta"]
+    assert [item.playlist for item in report.results] == ["Alpha", "Beta"]
+
+    mix = music_env.library / "Mix"
+    mix.mkdir()
+    (mix / "first.spotdl").write_text("{}", encoding="utf-8")
+    (mix / "second.spotdl").write_text("{}", encoding="utf-8")
+    playlist_totals: list[int] = []
+    playlist_completed: list[str] = []
+    single = music_service.sync_playlist(
+        "Mix",
+        library=music_env.library,
+        spotdl=spotdl,
+        runner=runner,
+        on_total=playlist_totals.append,
+        on_complete=lambda result: playlist_completed.append(result.sync_file),
+    )
+    assert playlist_totals == [2]
+    assert playlist_completed == [str(mix / "first.spotdl"), str(mix / "second.spotdl")]
+    assert single.results[0].ok is True
+
+    empty_library = tmp_path / "empty-library"
+    empty_library.mkdir()
+    empty_totals: list[int] = []
+    empty = music_service.sync_library(
+        library=empty_library,
+        spotdl=spotdl,
+        runner=runner,
+        on_total=empty_totals.append,
+    )
+    assert empty.results == ()
+    assert empty_totals == [0]
+
+    create_library = tmp_path / "create-library"
+    create_totals: list[int] = []
+    created: list[str] = []
+    create = music_service.create_playlist(
+        "Fresh",
+        "playlist:fresh",
+        library=create_library,
+        spotdl=spotdl,
+        runner=runner,
+        on_total=create_totals.append,
+        on_complete=lambda result: created.append(result.playlist),
+    )
+    assert create_totals == [1]
+    assert created == ["Fresh"]
+    assert create.results[0].ok is True
+
+
 def test_music_sync_all_empty_and_missing_library(
     invoke: Any, music_env: MusicEnv, tmp_path: Path
 ) -> None:

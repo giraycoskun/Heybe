@@ -46,6 +46,9 @@ Convert one or more media files with FFmpeg.
 Default output names are `<stem>.<format>`; converting to the same format uses
 `<stem>.converted.<format>`. Existing outputs are refused unless `--overwrite`
 is passed. Failed or cancelled conversions remove temporary output files.
+Batch operations show a progress bar with completed/total files and elapsed
+time on stderr; `--json`, `--quiet`, `--dry-run`, `--no-color`, and non-TTY
+stderr suppress it.
 
 ## `media compress`
 

@@ -31,12 +31,15 @@ def json_text(payload: Any) -> str:
 
 
 class ProgressReporter:
-    """Minimal progress API used by media and other batch commands."""
+    """Minimal progress API used by batch and long-running commands."""
 
     def advance(self, amount: int = 1, *, description: str | None = None) -> None:
         raise NotImplementedError
 
     def set_description(self, description: str) -> None:
+        raise NotImplementedError
+
+    def set_total(self, total: int) -> None:
         raise NotImplementedError
 
 
@@ -45,6 +48,9 @@ class _NullProgress(ProgressReporter):
         return None
 
     def set_description(self, description: str) -> None:
+        return None
+
+    def set_total(self, total: int) -> None:
         return None
 
 
@@ -61,6 +67,9 @@ class _RichProgress(ProgressReporter):
 
     def set_description(self, description: str) -> None:
         self._progress.update(self._task_id, description=description)
+
+    def set_total(self, total: int) -> None:
+        self._progress.update(self._task_id, total=max(0, total))
 
 
 class Output:
@@ -229,29 +238,53 @@ class Output:
         self.error(exc.message, hint=exc.hint)
 
     @contextmanager
-    def progress(self, description: str, *, total: int) -> Generator[ProgressReporter]:
-        if self.json_output or self.quiet or total <= 0:
+    def progress(
+        self,
+        description: str,
+        *,
+        total: int | None,
+        transient: bool = False,
+        unit: str = "items",
+    ) -> Generator[ProgressReporter]:
+        if self.json_output or self.quiet or self.dry_run or (total is not None and total <= 0):
             yield _NullProgress()
             return
+        if unit not in {"items", "bytes"}:
+            raise ValueError(f"Unsupported progress unit: {unit}")
         console = self.stderr_console
         if not console.is_terminal:
             yield _NullProgress()
             return
         from rich.progress import (
             BarColumn,
+            DownloadColumn,
             MofNCompleteColumn,
             Progress,
             TextColumn,
             TimeElapsedColumn,
+            TransferSpeedColumn,
         )
 
-        with Progress(
-            TextColumn("{task.description}"),
+        columns: list[Any] = [
+            TextColumn("{task.description}", markup=False),
             BarColumn(),
-            MofNCompleteColumn(),
-            TimeElapsedColumn(),
+        ]
+        if unit == "bytes":
+            columns.append(DownloadColumn(binary_units=True))
+            columns.append(TransferSpeedColumn())
+        else:
+            columns.append(MofNCompleteColumn())
+        columns.append(TimeElapsedColumn())
+        try:
+            stdout_tty = bool(sys.stdout.isatty())
+        except (AttributeError, OSError, ValueError):
+            stdout_tty = False
+        with Progress(
+            *columns,
             console=console,
-            transient=False,
+            transient=transient,
+            redirect_stdout=stdout_tty,
+            redirect_stderr=True,
         ) as progress:
             task_id = progress.add_task(description, total=total)
             yield _RichProgress(progress, task_id)

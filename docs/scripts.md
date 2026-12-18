@@ -63,9 +63,11 @@ Run a registered script with an explicit argument list. Arguments after `--` are
 forwarded to the script. `--timeout` overrides the script timeout for this run;
 it defaults to the script's configured timeout or `scripts.default_timeout`
 (`300` seconds). `--dry-run` and `--json` default to `false`.
-Human runs stream stdout/stderr; JSON returns `script`, redacted `command`,
-`cwd`, `timeout`, `env_keys`, `dry_run`, `exit_code`, `timed_out`, `cancelled`,
-`duration_seconds`, and redacted `stdout`/`stderr`.
+Human runs stream stdout/stderr and show a progress indicator on stderr while
+the script runs; JSON returns `script`, redacted `command`, `cwd`, `timeout`,
+`env_keys`, `dry_run`, `exit_code`, `timed_out`, `cancelled`,
+`duration_seconds`, and redacted `stdout`/`stderr`. Progress is hidden for
+`--json`, `--quiet`, `--dry-run`, `--no-color`, and non-TTY output.
 
 ```bash
 heybe scripts add greet ./greet.py --description "Say hello"

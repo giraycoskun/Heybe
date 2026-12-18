@@ -126,16 +126,21 @@ def _create_app() -> typer.Typer:
         runtime = runtime_from_context(ctx)
 
         def action() -> SyncReport:
-            return create_playlist(
-                name,
-                query,
-                library=_library_value(runtime, library),
-                cookie_file=_cookie_value(runtime, cookie_file),
-                spotdl=_spotdl_adapter(runtime),
-                runner=runtime.processes,
-                dry_run=runtime.dry_run,
-                on_output=_output_callback(runtime),
-            )
+            with runtime.output.progress(
+                f"Syncing playlist '{name}'", total=1, transient=True
+            ) as progress:
+                return create_playlist(
+                    name,
+                    query,
+                    library=_library_value(runtime, library),
+                    cookie_file=_cookie_value(runtime, cookie_file),
+                    spotdl=_spotdl_adapter(runtime),
+                    runner=runtime.processes,
+                    dry_run=runtime.dry_run,
+                    on_output=_output_callback(runtime),
+                    on_total=progress.set_total,
+                    on_complete=lambda _result: progress.advance(),
+                )
 
         report = execute_action(runtime, action)
         _emit_report(runtime, report)
@@ -169,15 +174,20 @@ def _create_app() -> typer.Typer:
         runtime = runtime_from_context(ctx)
 
         def action() -> SyncReport:
-            return sync_playlist(
-                name,
-                library=_library_value(runtime, library),
-                cookie_file=_cookie_value(runtime, cookie_file),
-                spotdl=_spotdl_adapter(runtime),
-                runner=runtime.processes,
-                dry_run=runtime.dry_run,
-                on_output=_output_callback(runtime),
-            )
+            with runtime.output.progress(
+                f"Syncing playlist '{name}'", total=None, transient=True
+            ) as progress:
+                return sync_playlist(
+                    name,
+                    library=_library_value(runtime, library),
+                    cookie_file=_cookie_value(runtime, cookie_file),
+                    spotdl=_spotdl_adapter(runtime),
+                    runner=runtime.processes,
+                    dry_run=runtime.dry_run,
+                    on_output=_output_callback(runtime),
+                    on_total=progress.set_total,
+                    on_complete=lambda _result: progress.advance(),
+                )
 
         report = execute_action(runtime, action)
         _emit_report(runtime, report)
@@ -207,14 +217,19 @@ def _create_app() -> typer.Typer:
         runtime = runtime_from_context(ctx)
 
         def action() -> SyncReport:
-            return sync_library(
-                library=_library_value(runtime, library),
-                cookie_file=_cookie_value(runtime, cookie_file),
-                spotdl=_spotdl_adapter(runtime),
-                runner=runtime.processes,
-                dry_run=runtime.dry_run,
-                on_output=_output_callback(runtime),
-            )
+            with runtime.output.progress(
+                "Syncing music library", total=None, transient=True
+            ) as progress:
+                return sync_library(
+                    library=_library_value(runtime, library),
+                    cookie_file=_cookie_value(runtime, cookie_file),
+                    spotdl=_spotdl_adapter(runtime),
+                    runner=runtime.processes,
+                    dry_run=runtime.dry_run,
+                    on_output=_output_callback(runtime),
+                    on_total=progress.set_total,
+                    on_complete=lambda _result: progress.advance(),
+                )
 
         report = execute_action(runtime, action)
         _emit_report(runtime, report)

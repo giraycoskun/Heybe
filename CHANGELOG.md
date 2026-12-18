@@ -13,6 +13,11 @@ All notable changes to Heybe are documented in this file.
 - TUI now uses separate input fields for each command parameter and checkboxes
   for boolean flags, with live preview and keyboard focus navigation for
   required, repeatable, and multi-value arguments.
+- Progress bars now cover long-running commands: music create, sync, and
+  sync-all; scripts run; jobs run; files largest, duplicates, and checksum.
+  Bars support deferred totals, indeterminate tasks, and byte/speed display,
+  stream output above the bar, and clear when finished. JSON, quiet, dry-run,
+  no-color, and non-TTY runs suppress progress.
 - TUI text copy support: mouse selection can be copied with `Ctrl+C`, `Ctrl+Y`,
   or `Cmd+C`; `Ctrl+Y` copies the current command line when nothing is
   selected, and `Ctrl+C` cancels only when there is no selection.
