@@ -167,7 +167,9 @@ timeouts, map HTTP errors clearly, and never include webhook URLs, topics, or
 tokens in errors.
 Register it in `build_provider` in `modules/notify/service.py`, include it in
 provider status, and add a provider command under `modules/notify/cli.py`.
-Tests must mock transports and must never send real notifications.
+Long-running commands can wrap their action in `task_notification` from
+`core/typer_utils.py` to send an optional completion alert. Tests must mock
+transports and must never send real notifications.
 
 ## Checklist
 

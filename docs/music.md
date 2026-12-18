@@ -18,7 +18,7 @@ concurrency = 2
 | `[music] library` | `~/Music` | `HEYBE_MUSIC_LIBRARY`, `--library PATH` |
 | `[music] cookie_file` | unset | `HEYBE_MUSIC_COOKIE_FILE`, `--cookie-file PATH` |
 | `[music] concurrency` | `2` (1–32) | `HEYBE_MUSIC_CONCURRENCY`, `--concurrency N` |
-| `--dry-run`, `--json` | `false` | |
+| `--dry-run`, `--json`, `--notify` | `false` | |
 
 CLI options override environment variables, which override `config.toml`.
 `--library` defaults to `music.library` (`~/Music`), `--cookie-file` defaults
@@ -45,7 +45,7 @@ folder as its working directory and uses the output template
 ## `music create`
 
 ```bash
-heybe music create NAME QUERY [--library PATH] [--cookie-file PATH]
+heybe music create NAME QUERY [--library PATH] [--cookie-file PATH] [--notify]
 ```
 
 Validate `NAME` as a single folder name (1–120 characters, no leading dot,
@@ -65,7 +65,7 @@ created folder is removed.
 ## `music sync`
 
 ```bash
-heybe music sync NAME [--library PATH] [--cookie-file PATH]
+heybe music sync NAME [--library PATH] [--cookie-file PATH] [--notify]
 ```
 
 Synchronize one playlist folder. Every top-level `*.spotdl` file inside
@@ -76,7 +76,7 @@ clear error.
 ## `music sync-all`
 
 ```bash
-heybe music sync-all [--concurrency N] [--library PATH] [--cookie-file PATH]
+heybe music sync-all [--concurrency N] [--library PATH] [--cookie-file PATH] [--notify]
 ```
 
 Recursively discover every `.spotdl` file under the music library, sorted by
@@ -120,3 +120,5 @@ heybe music sync-all --json
   redacted `command`.
 - Missing spotDL exits `3`; validation or usage errors exit `2`; spotDL
   failures exit `1`.
+- `--notify` sends an ntfy completion notification through the configured
+  `[notify]` server and topic; see [Notifications](notify.md).

@@ -77,7 +77,8 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
   adapters build on it; the spotDL adapter builds shell-free `sync` commands for
   playlist creation and library updates. Notifications use a
   `NotificationProvider` protocol with Discord webhook and configurable ntfy
-  server/topic providers.
+  server/topic providers; shared task-notification handling sends completion
+  alerts on success, failure, or cancellation for commands with `--notify`.
 - **Scheduling:** `scheduler/cron.py` parses only minute intervals, daily and
   weekly five-field expressions. Backends produce a sync plan of file actions
   and pre/post commands, compare content for idempotency, and manage only

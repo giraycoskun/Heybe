@@ -7,7 +7,12 @@ from typing import Annotated, Any
 import typer
 
 from heybe.core.redaction import format_command
-from heybe.core.typer_utils import execute_action, new_group, runtime_from_context
+from heybe.core.typer_utils import (
+    execute_action,
+    new_group,
+    runtime_from_context,
+    task_notification,
+)
 from heybe.integrations.spotdl import SpotDLAdapter
 from heybe.modules.music.service import (
     SyncReport,
@@ -120,30 +125,35 @@ def _create_app() -> typer.Typer:
                 help="YouTube Music cookies.txt file. Defaults to music.cookie_file.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Create a playlist folder and run its initial spotDL sync."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="music create"):
 
-        def action() -> SyncReport:
-            with runtime.output.progress(
-                f"Syncing playlist '{name}'", total=1, transient=True
-            ) as progress:
-                return create_playlist(
-                    name,
-                    query,
-                    library=_library_value(runtime, library),
-                    cookie_file=_cookie_value(runtime, cookie_file),
-                    spotdl=_spotdl_adapter(runtime),
-                    runner=runtime.processes,
-                    dry_run=runtime.dry_run,
-                    on_output=_output_callback(runtime),
-                    on_total=progress.set_total,
-                    on_complete=lambda _result: progress.advance(),
-                )
+            def action() -> SyncReport:
+                with runtime.output.progress(
+                    f"Syncing playlist '{name}'", total=1, transient=True
+                ) as progress:
+                    return create_playlist(
+                        name,
+                        query,
+                        library=_library_value(runtime, library),
+                        cookie_file=_cookie_value(runtime, cookie_file),
+                        spotdl=_spotdl_adapter(runtime),
+                        runner=runtime.processes,
+                        dry_run=runtime.dry_run,
+                        on_output=_output_callback(runtime),
+                        on_total=progress.set_total,
+                        on_complete=lambda _result: progress.advance(),
+                    )
 
-        report = execute_action(runtime, action)
-        _emit_report(runtime, report)
+            report = execute_action(runtime, action)
+            _emit_report(runtime, report)
 
     @app.command("sync")
     def music_sync(
@@ -168,29 +178,34 @@ def _create_app() -> typer.Typer:
                 help="YouTube Music cookies.txt file. Defaults to music.cookie_file.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Synchronize one playlist folder's .spotdl sync file(s) with spotDL."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="music sync"):
 
-        def action() -> SyncReport:
-            with runtime.output.progress(
-                f"Syncing playlist '{name}'", total=None, transient=True
-            ) as progress:
-                return sync_playlist(
-                    name,
-                    library=_library_value(runtime, library),
-                    cookie_file=_cookie_value(runtime, cookie_file),
-                    spotdl=_spotdl_adapter(runtime),
-                    runner=runtime.processes,
-                    dry_run=runtime.dry_run,
-                    on_output=_output_callback(runtime),
-                    on_total=progress.set_total,
-                    on_complete=lambda _result: progress.advance(),
-                )
+            def action() -> SyncReport:
+                with runtime.output.progress(
+                    f"Syncing playlist '{name}'", total=None, transient=True
+                ) as progress:
+                    return sync_playlist(
+                        name,
+                        library=_library_value(runtime, library),
+                        cookie_file=_cookie_value(runtime, cookie_file),
+                        spotdl=_spotdl_adapter(runtime),
+                        runner=runtime.processes,
+                        dry_run=runtime.dry_run,
+                        on_output=_output_callback(runtime),
+                        on_total=progress.set_total,
+                        on_complete=lambda _result: progress.advance(),
+                    )
 
-        report = execute_action(runtime, action)
-        _emit_report(runtime, report)
+            report = execute_action(runtime, action)
+            _emit_report(runtime, report)
 
     @app.command("sync-all")
     def music_sync_all(
@@ -221,30 +236,37 @@ def _create_app() -> typer.Typer:
                 help="Maximum playlist folders synced concurrently. Defaults to music.concurrency.",
             ),
         ] = None,
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Discover every .spotdl sync file in the library and sync them all."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="music sync-all"):
 
-        def action() -> SyncReport:
-            resolved = concurrency if concurrency is not None else runtime.config.music.concurrency
-            with runtime.output.progress(
-                "Syncing music library", total=None, transient=True
-            ) as progress:
-                return sync_library(
-                    library=_library_value(runtime, library),
-                    cookie_file=_cookie_value(runtime, cookie_file),
-                    spotdl=_spotdl_adapter(runtime),
-                    runner=runtime.processes,
-                    dry_run=runtime.dry_run,
-                    concurrency=resolved,
-                    on_output=_output_callback(runtime),
-                    on_total=progress.set_total,
-                    on_complete=lambda _result: progress.advance(),
+            def action() -> SyncReport:
+                resolved = (
+                    concurrency if concurrency is not None else runtime.config.music.concurrency
                 )
+                with runtime.output.progress(
+                    "Syncing music library", total=None, transient=True
+                ) as progress:
+                    return sync_library(
+                        library=_library_value(runtime, library),
+                        cookie_file=_cookie_value(runtime, cookie_file),
+                        spotdl=_spotdl_adapter(runtime),
+                        runner=runtime.processes,
+                        dry_run=runtime.dry_run,
+                        concurrency=resolved,
+                        on_output=_output_callback(runtime),
+                        on_total=progress.set_total,
+                        on_complete=lambda _result: progress.advance(),
+                    )
 
-        report = execute_action(runtime, action)
-        _emit_report(runtime, report)
+            report = execute_action(runtime, action)
+            _emit_report(runtime, report)
 
     return app
 

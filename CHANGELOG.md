@@ -35,7 +35,11 @@ All notable changes to Heybe are documented in this file.
 - Notifications now support ntfy through `notify.ntfy_server`,
   `notify.ntfy_topic`, and `notify.ntfy_timeout` (with `HEYBE_NOTIFY_NTFY_*`
   overrides), the `notify ntfy MESSAGE [--title TITLE]` command, redacted
-  topics, and provider status.
+  topics, and provider status. Long-running media, music, scripts, jobs, and
+  files commands accept `--notify` to send an ntfy completion notification on
+  success, failure, or cancellation after validating configuration before the
+  task starts; notification failures print a warning without changing the task
+  exit code.
 - TUI text copy support: mouse selection can be copied with `Ctrl+C`, `Ctrl+Y`,
   or `Cmd+C`; `Ctrl+Y` copies the current command line when nothing is
   selected, and `Ctrl+C` cancels only when there is no selection.

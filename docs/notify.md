@@ -1,7 +1,8 @@
 # Notifications
 
-Send notifications through Discord or ntfy and inspect provider status. Both
-providers are optional and never make requests during startup.
+Send notifications through Discord or ntfy, inspect provider status, and
+optionally notify when a long-running task finishes. Both providers are
+optional and never make requests during startup.
 
 ## Discord credentials
 
@@ -94,6 +95,35 @@ count as delivered; `429` errors include the retry delay when present.
   setting to fix. Network, timeout, and HTTP failures exit `1` without exposing
   the topic or server credentials.
 
+## Task completion notifications
+
+Add `--notify` to these long-running commands to send an ntfy notification when
+the task finishes:
+
+- `media convert`, `media compress`, `media thumbnail`, `media subtitles extract`
+- `music create`, `music sync`, `music sync-all`
+- `scripts run`
+- `jobs run`
+- `files largest`, `files duplicates`, `files checksum`
+
+```bash
+heybe media convert video.mov --format mp4 --notify
+heybe music sync-all --notify
+heybe scripts run backup --notify
+heybe files checksum archive.tar.gz --notify
+```
+
+Heybe validates `notify.ntfy_server` and `notify.ntfy_topic` before starting the
+task, so a missing topic fails immediately with exit code `2` instead of after
+the work completes. On completion it sends a title of `Heybe task finished`,
+`Heybe task failed`, or `Heybe task cancelled` with the operation, elapsed
+duration, and failing exit code when applicable. `--json` task output remains
+machine-readable. If the notification request fails after the task completes,
+Heybe prints a warning on stderr and preserves the task's original exit code.
+`--dry-run` skips completion notifications.
+
+The Terminal UI shows `--notify` as a checkbox for commands that support it.
+
 ## Examples
 
 ```bash
@@ -102,4 +132,5 @@ heybe notify discord "Build finished" --dry-run
 heybe notify ntfy "Build finished" --title "CI" --dry-run
 heybe --json notify ntfy "Deploy complete" --title "Deploy"
 heybe --json notify discord "Deploy complete"
+heybe music sync-all --notify
 ```

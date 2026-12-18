@@ -5,7 +5,12 @@ from typing import Annotated, Any
 import typer
 
 from heybe.core.redaction import format_command
-from heybe.core.typer_utils import execute_action, new_group, runtime_from_context
+from heybe.core.typer_utils import (
+    execute_action,
+    new_group,
+    runtime_from_context,
+    task_notification,
+)
 from heybe.modules.jobs.models import to_scheduled_job
 from heybe.modules.jobs.runner import execute_job, job_run_exit_code
 from heybe.modules.jobs.service import (
@@ -141,71 +146,76 @@ def _create_app() -> typer.Typer:
     def jobs_run(
         ctx: typer.Context,
         name: Annotated[str, typer.Argument(help="Job name.")],
+        notify: Annotated[
+            bool,
+            typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
+        ] = False,
     ) -> None:
         """Run a job immediately using the common job runner."""
 
         runtime = runtime_from_context(ctx)
+        with task_notification(runtime, enabled=notify, task="jobs run"):
 
-        def action() -> Any:
-            jobs = load_jobs(runtime.paths.jobs_file)
-            definition = jobs.get(name)
-            if definition is None:
-                from heybe.core.errors import NotFoundError
+            def action() -> Any:
+                jobs = load_jobs(runtime.paths.jobs_file)
+                definition = jobs.get(name)
+                if definition is None:
+                    from heybe.core.errors import NotFoundError
 
-                raise NotFoundError(f"Job '{name}' is not defined.")
-            scheduled = to_scheduled_job(
-                name,
-                definition,
-                default_timeout=runtime.config.jobs.default_timeout,
-            )
-            stream = not runtime.json_output and not runtime.dry_run
+                    raise NotFoundError(f"Job '{name}' is not defined.")
+                scheduled = to_scheduled_job(
+                    name,
+                    definition,
+                    default_timeout=runtime.config.jobs.default_timeout,
+                )
+                stream = not runtime.json_output and not runtime.dry_run
 
-            def _on_output(stream_name: str, line: str) -> None:
-                if stream_name == "stderr":
-                    runtime.output.raw_stderr(line)
-                else:
-                    runtime.output.raw_stdout(line)
+                def _on_output(stream_name: str, line: str) -> None:
+                    if stream_name == "stderr":
+                        runtime.output.raw_stderr(line)
+                    else:
+                        runtime.output.raw_stdout(line)
 
-            with runtime.output.progress(f"Running job '{name}'", total=None, transient=True):
-                return execute_job(
-                    scheduled,
-                    paths=runtime.paths,
-                    settings=runtime.config.jobs,
-                    heybe_command=runtime.heybe_command(),
-                    runner=runtime.processes,
-                    dry_run=runtime.dry_run,
-                    on_output=_on_output if stream else None,
-                )
+                with runtime.output.progress(f"Running job '{name}'", total=None, transient=True):
+                    return execute_job(
+                        scheduled,
+                        paths=runtime.paths,
+                        settings=runtime.config.jobs,
+                        heybe_command=runtime.heybe_command(),
+                        runner=runtime.processes,
+                        dry_run=runtime.dry_run,
+                        on_output=_on_output if stream else None,
+                    )
 
-        result = execute_action(runtime, action)
-        exit_code = job_run_exit_code(result)
-        if runtime.json_output:
-            runtime.output.emit_json({"execution": result.to_dict()})
-            if exit_code != 0:
-                runtime.output.error(
-                    result.error or f"Job '{name}' failed with status '{result.status}'."
-                )
-        else:
-            if result.dry_run:
-                runtime.output.line(
-                    f"[dry-run] Would run job '{name}': {format_command(result.command)}"
-                )
-            elif result.skipped:
-                runtime.output.line(f"Skipped job '{name}': {result.error}")
-            elif result.status == "success":
-                runtime.output.success(
-                    f"Job '{name}' completed successfully in {format_duration(result.duration_seconds)}."
-                )
-            elif result.status == "timeout":
-                runtime.output.error(
-                    f"Job '{name}' timed out after {result.duration_seconds:.2f}s."
-                )
+            result = execute_action(runtime, action)
+            exit_code = job_run_exit_code(result)
+            if runtime.json_output:
+                runtime.output.emit_json({"execution": result.to_dict()})
+                if exit_code != 0:
+                    runtime.output.error(
+                        result.error or f"Job '{name}' failed with status '{result.status}'."
+                    )
             else:
-                runtime.output.error(
-                    f"Job '{name}' failed with exit code {result.exit_code}: {result.error}"
-                )
-        if exit_code != 0:
-            raise typer.Exit(exit_code)
+                if result.dry_run:
+                    runtime.output.line(
+                        f"[dry-run] Would run job '{name}': {format_command(result.command)}"
+                    )
+                elif result.skipped:
+                    runtime.output.line(f"Skipped job '{name}': {result.error}")
+                elif result.status == "success":
+                    runtime.output.success(
+                        f"Job '{name}' completed successfully in {format_duration(result.duration_seconds)}."
+                    )
+                elif result.status == "timeout":
+                    runtime.output.error(
+                        f"Job '{name}' timed out after {result.duration_seconds:.2f}s."
+                    )
+                else:
+                    runtime.output.error(
+                        f"Job '{name}' failed with exit code {result.exit_code}: {result.error}"
+                    )
+            if exit_code != 0:
+                raise typer.Exit(exit_code)
 
     @app.command("enable")
     def jobs_enable(

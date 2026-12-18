@@ -56,18 +56,20 @@ reports what would be removed.
 ## `scripts run`
 
 ```bash
-heybe scripts run NAME [OPTIONS] [-- ARGS...]
+heybe scripts run NAME [--timeout SECONDS] [--notify] [-- ARGS...]
 ```
 
 Run a registered script with an explicit argument list. Arguments after `--` are
 forwarded to the script. `--timeout` overrides the script timeout for this run;
 it defaults to the script's configured timeout or `scripts.default_timeout`
-(`300` seconds). `--dry-run` and `--json` default to `false`.
+(`300` seconds). `--dry-run`, `--json`, and `--notify` default to `false`.
 Human runs stream stdout/stderr and show a progress indicator on stderr while
 the script runs; JSON returns `script`, redacted `command`, `cwd`, `timeout`,
 `env_keys`, `dry_run`, `exit_code`, `timed_out`, `cancelled`,
 `duration_seconds`, and redacted `stdout`/`stderr`. Progress is hidden for
-`--json`, `--quiet`, `--dry-run`, `--no-color`, and non-TTY output.
+`--json`, `--quiet`, `--dry-run`, `--no-color`, and non-TTY output. Add
+`--notify` to send an ntfy completion notification with the script name and
+result; see [Notifications](notify.md).
 
 ```bash
 heybe scripts add greet ./greet.py --description "Say hello"

@@ -530,6 +530,122 @@ def test_notify_ntfy_missing_topic_errors(invoke):
     assert "ntfy topic is not configured" in missing.stderr
 
 
+def test_task_notify_flag_sends_success_and_failure_notifications(
+    invoke, app_paths, monkeypatch, tmp_path
+):
+    import heybe.integrations.ntfy as ntfy_integration
+
+    sent: list[dict[str, str]] = []
+
+    def fake_send(self, message: str) -> DeliveryResult:
+        sent.append(
+            {
+                "server": self._server,
+                "topic": self._topic,
+                "title": self._title or "",
+                "message": message,
+            }
+        )
+        return DeliveryResult(provider="ntfy", success=True, status_code=200)
+
+    monkeypatch.setattr(ntfy_integration.NtfyProvider, "send", fake_send)
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[notify]\nntfy_server = 'https://ntfy.test'\nntfy_topic = 'desk-topic'\n",
+        encoding="utf-8",
+    )
+    ok_script = tmp_path / "ok.py"
+    ok_script.write_text("print('ok')\n", encoding="utf-8")
+    fail_script = tmp_path / "fail.py"
+    fail_script.write_text("import sys\nsys.exit(7)\n", encoding="utf-8")
+    assert invoke(["scripts", "add", "ok", str(ok_script)]).exit_code == 0
+    assert invoke(["scripts", "add", "fail", str(fail_script)]).exit_code == 0
+
+    ok_result = invoke(["scripts", "run", "ok", "--notify", "--config", str(config)])
+    assert ok_result.exit_code == 0, ok_result.stderr
+    assert len(sent) == 1
+    assert sent[0]["server"] == "https://ntfy.test"
+    assert sent[0]["topic"] == "desk-topic"
+    assert sent[0]["title"] == "Heybe task finished"
+    assert sent[0]["message"].startswith("Heybe scripts run finished successfully in ")
+
+    failed = invoke(["scripts", "run", "fail", "--notify", "--config", str(config)])
+    assert failed.exit_code == 7
+    assert len(sent) == 2
+    assert sent[1]["title"] == "Heybe task failed"
+    assert "exit code 7" in sent[1]["message"]
+
+
+def test_task_notify_validates_before_running_and_respects_dry_run(
+    invoke, app_paths, monkeypatch, tmp_path
+):
+    import heybe.integrations.ntfy as ntfy_integration
+
+    sent: list[str] = []
+    monkeypatch.setattr(
+        ntfy_integration.NtfyProvider,
+        "send",
+        lambda self, message: (
+            sent.append(message) or DeliveryResult(provider="ntfy", success=True, status_code=200)
+        ),
+    )
+    marker = tmp_path / "marker.txt"
+    script = tmp_path / "marker.py"
+    script.write_text(
+        f"import pathlib\npathlib.Path({str(marker)!r}).write_text('ran')\n",
+        encoding="utf-8",
+    )
+    assert invoke(["scripts", "add", "marker", str(script)]).exit_code == 0
+
+    missing = invoke(["scripts", "run", "marker", "--notify"])
+    assert missing.exit_code == 2
+    assert "ntfy topic is not configured" in missing.stderr
+    assert not marker.exists()
+    assert sent == []
+
+    dry = invoke(["scripts", "run", "marker", "--notify", "--dry-run"])
+    assert dry.exit_code == 0
+    assert not marker.exists()
+    assert sent == []
+
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[notify]\nntfy_topic = 'desk-topic'\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        ntfy_integration.NtfyProvider,
+        "send",
+        lambda self, message: (_ for _ in ()).throw(NotificationError("offline")),
+    )
+    warning = invoke(["scripts", "run", "marker", "--notify", "--config", str(config)])
+    assert warning.exit_code == 0
+    assert marker.exists()
+    assert "Completion notification failed: offline" in warning.stderr
+
+
+def test_long_running_commands_expose_notify_flag(invoke):
+    from tests.helpers import strip_ansi
+
+    for args in (
+        ["media", "convert", "--help"],
+        ["media", "compress", "--help"],
+        ["media", "thumbnail", "--help"],
+        ["media", "subtitles", "extract", "--help"],
+        ["music", "create", "--help"],
+        ["music", "sync", "--help"],
+        ["music", "sync-all", "--help"],
+        ["scripts", "run", "--help"],
+        ["jobs", "run", "--help"],
+        ["files", "largest", "--help"],
+        ["files", "duplicates", "--help"],
+        ["files", "checksum", "--help"],
+    ):
+        result = invoke(args)
+        assert result.exit_code == 0, result.stderr
+        assert "--notify" in strip_ansi(result.stdout), args
+
+
 def test_provider_factory_unknown_provider():
     with pytest.raises(UsageError):
         notify_service.build_provider("carrier-pigeon", {}, timeout=1.0)

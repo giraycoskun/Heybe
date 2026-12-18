@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from heybe.core.errors import UsageError
+from heybe.core.redaction import redact_text
 from heybe.integrations.discord import (
     WEBHOOK_ENV_NAMES,
     DiscordProvider,
@@ -16,11 +18,19 @@ from heybe.integrations.notifications import DeliveryResult, NotificationProvide
 from heybe.integrations.ntfy import (
     NtfyProvider,
     resolve_ntfy_config,
+    resolve_ntfy_topic,
     validate_ntfy_message,
     validate_ntfy_title,
 )
 
 PROVIDER_NAMES = ("discord", "ntfy")
+
+
+@dataclass(frozen=True)
+class TaskNotificationConfig:
+    server: str
+    topic: str
+    timeout: float
 
 
 def build_provider(
@@ -88,3 +98,41 @@ def validate_discord_dry_run(message: str) -> str:
 
 def validate_ntfy_dry_run(message: str, title: str | None = None) -> tuple[str, str | None]:
     return validate_ntfy_message(message), validate_ntfy_title(title)
+
+
+def prepare_task_notification(settings: Any) -> TaskNotificationConfig:
+    server = str(settings.ntfy_server)
+    topic = resolve_ntfy_topic(settings.ntfy_topic)
+    return TaskNotificationConfig(
+        server=server,
+        topic=topic,
+        timeout=float(settings.ntfy_timeout),
+    )
+
+
+def send_task_completion_notification(
+    config: TaskNotificationConfig,
+    *,
+    task: str,
+    exit_code: int,
+    duration_seconds: float,
+    client_factory: Callable[[float], Any] | None = None,
+) -> DeliveryResult:
+    if exit_code == 0:
+        title = "Heybe task finished"
+        status = "finished successfully"
+    elif exit_code == 130:
+        title = "Heybe task cancelled"
+        status = "was cancelled"
+    else:
+        title = "Heybe task failed"
+        status = f"failed with exit code {exit_code}"
+    message = redact_text(f"Heybe {task} {status} in {duration_seconds:.1f}s.")
+    provider = NtfyProvider(
+        config.server,
+        config.topic,
+        timeout=config.timeout,
+        title=title,
+        client_factory=client_factory,
+    )
+    return provider.send(message)
