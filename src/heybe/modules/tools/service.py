@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from heybe.core.errors import NotFoundError, UsageError
+from heybe.core.process import run_bounded_batch
 from heybe.integrations.base import BinaryToolAdapter, ToolInspection
 from heybe.integrations.ffmpeg import FFmpegAdapter, FFprobeAdapter
 from heybe.integrations.spotdl import SpotDLAdapter
 
 TOOL_NAMES = ("ffmpeg", "ffprobe", "spotdl")
+TOOL_INSPECTION_CONCURRENCY = 4
 
 
 def build_adapters(config: Any, runner: Any) -> dict[str, BinaryToolAdapter]:
@@ -41,7 +43,18 @@ def list_tools(config: Any, runner: Any) -> list[dict[str, Any]]:
 
 def doctor_tools(config: Any, runner: Any) -> list[ToolInspection]:
     adapters = build_adapters(config, runner)
-    return [adapters[name].inspect() for name in TOOL_NAMES]
+    outcomes = run_bounded_batch(
+        list(TOOL_NAMES),
+        lambda name: adapters[name].inspect(),
+        max_workers=min(len(TOOL_NAMES), TOOL_INSPECTION_CONCURRENCY),
+    )
+    inspections: list[ToolInspection] = []
+    for outcome in outcomes:
+        if outcome.error is not None:
+            raise outcome.error
+        assert outcome.value is not None
+        inspections.append(outcome.value)
+    return inspections
 
 
 def _require_adapter(config: Any, runner: Any, name: str) -> BinaryToolAdapter:

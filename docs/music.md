@@ -10,23 +10,27 @@ or configured under `[tools] spotdl`. A YouTube Music `cookies.txt` is optional.
 [music]
 library = "~/Music"
 # cookie_file = "~/cookies.txt"
+concurrency = 2
 ```
 
 | Setting | Default | Overrides |
 | --- | --- | --- |
 | `[music] library` | `~/Music` | `HEYBE_MUSIC_LIBRARY`, `--library PATH` |
 | `[music] cookie_file` | unset | `HEYBE_MUSIC_COOKIE_FILE`, `--cookie-file PATH` |
+| `[music] concurrency` | `2` (1–32) | `HEYBE_MUSIC_CONCURRENCY`, `--concurrency N` |
 | `--dry-run`, `--json` | `false` | |
 
 CLI options override environment variables, which override `config.toml`.
-`--library` defaults to `music.library` (`~/Music`), and `--cookie-file`
-defaults to `music.cookie_file` (unset).
+`--library` defaults to `music.library` (`~/Music`), `--cookie-file` defaults
+to `music.cookie_file` (unset), and `music sync-all --concurrency` defaults to
+`music.concurrency`.
 
 Configure these values without editing TOML:
 
 ```bash
 heybe config set music.library ~/Music
 heybe config set music.cookie_file ~/cookies.txt
+heybe config set music.concurrency 3
 heybe config unset music.cookie_file
 ```
 
@@ -72,14 +76,17 @@ clear error.
 ## `music sync-all`
 
 ```bash
-heybe music sync-all [--library PATH] [--cookie-file PATH]
+heybe music sync-all [--concurrency N] [--library PATH] [--cookie-file PATH]
 ```
 
 Recursively discover every `.spotdl` file under the music library, sorted by
-path, and sync each one in its own parent folder. Runs are sequential and
-continue after individual failures; the command exits `1` if any playlist
-failed. JSON output lists every result. An empty library succeeds with
-`count: 0`.
+path, and sync each one in its own parent folder. Distinct playlist folders
+sync concurrently in bounded workers (`--concurrency` / `-j`, `1`–`32`;
+defaults to `music.concurrency`, `2`). `.spotdl` files that share a folder stay
+serialized to avoid concurrent writes to the same output directory. Results
+stay in discovery order, runs continue after individual failures, and the
+command exits `1` if any playlist failed. JSON output lists every result. An
+empty library succeeds with `count: 0`.
 
 ## Cookies and spotDL options
 
@@ -107,8 +114,9 @@ heybe music sync-all --json
   playlist syncs; `--quiet` suppresses informational output and progress.
 - `--json`, `--quiet`, `--dry-run`, `--no-color`, and redirected stderr disable
   progress bars.
-- JSON output has `operation`, `library`, `dry_run`, `count`, and `results`.
-  Each result includes `playlist`, `folder`, `sync_file`, `ok`, `returncode`,
-  `duration_seconds`, `error`, `hint`, `exit_code`, and a redacted `command`.
+- JSON output has `operation`, `library`, `dry_run`, `concurrency`, `count`,
+  and `results`. Each result includes `playlist`, `folder`, `sync_file`, `ok`,
+  `returncode`, `duration_seconds`, `error`, `hint`, `exit_code`, and a
+  redacted `command`.
 - Missing spotDL exits `3`; validation or usage errors exit `2`; spotDL
   failures exit `1`.

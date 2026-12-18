@@ -62,6 +62,16 @@ such as `--json`, `--dry-run` and `--config` work after command names too.
   timeouts, cancellation, streaming callbacks, dry runs, structured results and
   bounded concurrent batches. Timeout or Ctrl+C terminates the child process
   group.
+- **Parallel work:** independent items run through `run_bounded_batch` with
+  validated worker counts (`1`–`32`) through `validate_concurrency`. Media
+  batches (`media.concurrency`), parallel candidate hashing
+  (`files.concurrency`), and distinct-folder music syncs
+  (`music.concurrency`) expose `--concurrency` / `-j` plus config and
+  `HEYBE_<MODULE>_CONCURRENCY` overrides; `tools doctor` runs its three tool
+  inspections concurrently. Results preserve input order, output streams are
+  locked against interleaving, and work sharing a destination folder or
+  ordered scheduler phase stays sequential. New modules and integrations must
+  apply the same bounded pattern documented in `AGENTS.md`.
 - **Integrations:** `integrations/base.py` provides `BinaryToolAdapter` for
   optional binaries (discovery, version inspection). FFmpeg/FFprobe and spotDL
   adapters build on it; the spotDL adapter builds shell-free `sync` commands for

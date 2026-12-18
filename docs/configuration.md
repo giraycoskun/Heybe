@@ -31,9 +31,13 @@ respected. Use `heybe config path --all` to inspect resolved paths.
 [media]
 concurrency = 2
 
+[files]
+concurrency = 2
+
 [music]
 library = "~/Music"
 # cookie_file = "~/cookies.txt"
+concurrency = 2
 
 [notify]
 discord_timeout = 10.0
@@ -56,8 +60,10 @@ default_timeout = 300
 | Key | Default | Environment override |
 | --- | --- | --- |
 | `media.concurrency` | `2` (1–32) | `HEYBE_MEDIA_CONCURRENCY` |
+| `files.concurrency` | `2` (1–32) | `HEYBE_FILES_CONCURRENCY` |
 | `music.library` | `~/Music` | `HEYBE_MUSIC_LIBRARY` |
 | `music.cookie_file` | unset | `HEYBE_MUSIC_COOKIE_FILE` |
+| `music.concurrency` | `2` (1–32) | `HEYBE_MUSIC_CONCURRENCY` |
 | `notify.discord_timeout` | `10.0` (seconds) | `HEYBE_NOTIFY_DISCORD_TIMEOUT` |
 | `jobs.default_timeout` | `300` (seconds) | `HEYBE_JOBS_DEFAULT_TIMEOUT` |
 | `jobs.history_retention_days` | `30` | `HEYBE_JOBS_HISTORY_RETENTION_DAYS` |
@@ -95,6 +101,8 @@ heybe config init --all --force      # initialize or overwrite all files
 heybe config show                     # effective config as TOML
 heybe config show --json              # effective config as JSON
 heybe config set music.library ~/Music
+heybe config set music.concurrency 3
+heybe config set files.concurrency 4
 heybe config set music.cookie_file ~/cookies.txt
 heybe config set tools.ffmpeg /usr/local/bin/ffmpeg
 heybe config set tools.ffprobe /usr/local/bin/ffprobe

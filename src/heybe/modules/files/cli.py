@@ -88,17 +88,29 @@ def _create_app() -> typer.Typer:
     def files_duplicates(
         ctx: typer.Context,
         path: Annotated[str, typer.Argument(help="Directory or file to scan.")],
+        concurrency: Annotated[
+            int | None,
+            typer.Option(
+                "--concurrency",
+                "-j",
+                min=1,
+                max=32,
+                help="Maximum duplicate candidates hashed concurrently. Defaults to files.concurrency.",
+            ),
+        ] = None,
     ) -> None:
         """Find duplicate files beneath PATH."""
 
         runtime = runtime_from_context(ctx)
 
         def action() -> DuplicateResult:
+            resolved = concurrency if concurrency is not None else runtime.config.files.concurrency
             with runtime.output.progress(
                 f"Finding duplicates in {path}", total=None, transient=True
             ) as progress:
                 return find_duplicates(
                     path,
+                    concurrency=resolved,
                     on_total=progress.set_total,
                     on_complete=lambda _candidate: progress.advance(),
                 )

@@ -114,6 +114,10 @@ The CLI and terminal UI both pick it up automatically.
   a shared `ProcessRunner` via `runtime.processes`.
 - Add settings to `core/config.py`, `_ENV_OVERRIDES`, `examples/config.toml` and
   [Configuration](configuration.md) when needed.
+- For independent work items or external calls, use `run_bounded_batch` with a
+  validated bounded worker count, expose `--concurrency` / `-j` and a config/env
+  override when user-facing, preserve result order, and keep shared-target or
+  dependent work sequential. See the parallelization rule in `AGENTS.md`.
 - Cover success, failure, JSON, dry-run, validation and redaction in
   `tests/test_<module>.py`.
 
@@ -170,6 +174,9 @@ must never send real notifications.
 - [ ] Human and JSON output both work; JSON has no ANSI, progress or prompts.
 - [ ] `--dry-run`, `--no-input`, `--config` behave sensibly.
 - [ ] Subprocesses use `ProcessRunner` with `shell=False`.
+- [ ] Independent batch work uses bounded `run_bounded_batch` with
+  `validate_concurrency`, user-facing concurrency controls, deterministic order,
+  and serialized shared-target work.
 - [ ] Secrets and sensitive args are redacted in errors, logs, history and config.
 - [ ] Tests cover boundaries, failures and redaction without real side effects.
 - [ ] Added a dedicated docs page, linked it from `docs/index.md` and `README.md`, and updated `CHANGELOG.md` and examples.

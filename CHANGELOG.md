@@ -21,6 +21,17 @@ All notable changes to Heybe are documented in this file.
 - TUI documentation now includes current screenshots of the command-group
   menu, per-parameter form fields, flag checkboxes, repeatable values, and the
   narrow-terminal layout.
+- Bounded parallel execution is now used for independent work: `music sync-all`
+  syncs distinct playlist folders concurrently (`music.concurrency`,
+  `HEYBE_MUSIC_CONCURRENCY`, `--concurrency/-j`), `files duplicates` hashes
+  candidates concurrently (`files.concurrency`, `HEYBE_FILES_CONCURRENCY`,
+  `--concurrency/-j`), and `tools doctor` inspects all tools concurrently.
+  Results keep deterministic order, shared-folder music targets stay
+  serialized, JSON reports include `concurrency`, and streamed output writes
+  are thread-safe.
+- `AGENTS.md` and contributor docs now require future modules and integrations
+  to use bounded concurrency via `run_bounded_batch` for independent work,
+  preserve order, and serialize shared-target or dependent operations.
 - TUI text copy support: mouse selection can be copied with `Ctrl+C`, `Ctrl+Y`,
   or `Cmd+C`; `Ctrl+Y` copies the current command line when nothing is
   selected, and `Ctrl+C` cancels only when there is no selection.

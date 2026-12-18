@@ -388,6 +388,20 @@ def _terminate_process(process: subprocess.Popen[str]) -> None:
             process.wait(timeout=2)
 
 
+BATCH_CONCURRENCY_MIN = 1
+BATCH_CONCURRENCY_MAX = 32
+
+
+def validate_concurrency(value: int) -> int:
+    """Validate a bounded worker count shared by parallel batch operations."""
+
+    if value < BATCH_CONCURRENCY_MIN or value > BATCH_CONCURRENCY_MAX:
+        raise UsageError(
+            f"Concurrency must be between {BATCH_CONCURRENCY_MIN} and {BATCH_CONCURRENCY_MAX}."
+        )
+    return value
+
+
 def run_bounded_batch[T, R](
     items: Sequence[T],
     worker: Callable[[T], R],
@@ -398,7 +412,7 @@ def run_bounded_batch[T, R](
 ) -> list[BatchOutcome[T, R]]:
     """Run ``worker`` over items with bounded concurrency, preserving order."""
 
-    if max_workers < 1:
+    if max_workers < BATCH_CONCURRENCY_MIN:
         raise ValueError("max_workers must be at least 1")
     if not items:
         return []

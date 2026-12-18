@@ -75,22 +75,27 @@ def test_missing_config_returns_defaults(tmp_path):
     config = load_config(tmp_path / "missing.toml", env={})
     assert config == HeybeConfig()
     assert config.media.concurrency == 2
+    assert config.files.concurrency == 2
     assert config.music.library == "~/Music"
     assert config.music.cookie_file is None
+    assert config.music.concurrency == 2
 
 
 def test_toml_and_env_overrides(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
         "[media]\nconcurrency = 3\n"
-        "[music]\nlibrary = '/from/toml/library'\ncookie_file = '/from/toml/cookies.txt'\n"
+        "[files]\nconcurrency = 3\n"
+        "[music]\nlibrary = '/from/toml/library'\ncookie_file = '/from/toml/cookies.txt'\nconcurrency = 3\n"
         "[notify]\ndiscord_timeout = 5.0\n[tools]\nffmpeg = '/from/toml'\n",
         encoding="utf-8",
     )
     config = load_config(path, env={})
     assert config.media.concurrency == 3
+    assert config.files.concurrency == 3
     assert config.music.library == "/from/toml/library"
     assert config.music.cookie_file == "/from/toml/cookies.txt"
+    assert config.music.concurrency == 3
     assert config.notify.discord_timeout == 5.0
     assert config.tools.ffmpeg == "/from/toml"
 
@@ -98,16 +103,20 @@ def test_toml_and_env_overrides(tmp_path):
         path,
         env={
             "HEYBE_MEDIA_CONCURRENCY": "4",
+            "HEYBE_FILES_CONCURRENCY": "4",
             "HEYBE_MUSIC_LIBRARY": "/from/env/library",
             "HEYBE_MUSIC_COOKIE_FILE": "/from/env/cookies.txt",
+            "HEYBE_MUSIC_CONCURRENCY": "4",
             "HEYBE_NOTIFY_DISCORD_TIMEOUT": "2.5",
             "HEYBE_TOOLS_FFMPEG": "/from/env",
             "HEYBE_JOBS_HISTORY_MAX_ENTRIES": "7",
         },
     )
     assert config.media.concurrency == 4
+    assert config.files.concurrency == 4
     assert config.music.library == "/from/env/library"
     assert config.music.cookie_file == "/from/env/cookies.txt"
+    assert config.music.concurrency == 4
     assert config.notify.discord_timeout == 2.5
     assert config.tools.ffmpeg == "/from/env"
     assert config.jobs.history_max_entries == 7
@@ -120,9 +129,25 @@ def test_invalid_config_reports_errors(tmp_path):
         load_config(path, env={})
     assert "media.concurrency" in exc_info.value.message
 
+    path.write_text("[files]\nconcurrency = 0\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={})
+    assert "files.concurrency" in exc_info.value.message
+
+    path.write_text("[music]\nconcurrency = 0\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={})
+    assert "music.concurrency" in exc_info.value.message
+
     with pytest.raises(ConfigurationError) as exc_info:
         load_config(path, env={"HEYBE_MEDIA_CONCURRENCY": "abc"})
     assert "HEYBE_MEDIA_CONCURRENCY" in exc_info.value.message
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={"HEYBE_FILES_CONCURRENCY": "abc"})
+    assert "HEYBE_FILES_CONCURRENCY" in exc_info.value.message
+    with pytest.raises(ConfigurationError) as exc_info:
+        load_config(path, env={"HEYBE_MUSIC_CONCURRENCY": "abc"})
+    assert "HEYBE_MUSIC_CONCURRENCY" in exc_info.value.message
 
     bad_toml = tmp_path / "bad.toml"
     bad_toml.write_text("[media\n", encoding="utf-8")
@@ -156,7 +181,9 @@ def test_config_to_toml_roundtrip():
     text = config_to_toml(config)
     parsed = tomllib.loads(text)
     assert parsed["media"]["concurrency"] == 2
+    assert parsed["files"]["concurrency"] == 2
     assert parsed["music"]["library"] == "~/Music"
+    assert parsed["music"]["concurrency"] == 2
     assert parsed["jobs"]["log_max_bytes"] == 1_048_576
     assert config_to_dict(config)["notify"]["discord_timeout"] == 10.0
 
@@ -205,6 +232,8 @@ def test_config_commands_lifecycle(invoke, xdg_env, tmp_path, app_paths):
     assert show_json.exit_code == 0
     payload = parse_json(show_json)
     assert payload["media"]["concurrency"] == 2
+    assert payload["files"]["concurrency"] == 2
+    assert payload["music"]["concurrency"] == 2
 
     show_toml = invoke(["config", "show"])
     assert show_toml.exit_code == 0
@@ -293,6 +322,55 @@ def test_media_concurrency_precedence_end_to_end(invoke, app_paths, tmp_path):
         env={"HEYBE_MEDIA_CONCURRENCY": "4"},
     )
     assert parse_json(from_cli)["concurrency"] == 5
+
+
+def test_batch_parallel_concurrency_precedence_end_to_end(invoke, app_paths, tmp_path):
+    app_paths.config_file.parent.mkdir(parents=True, exist_ok=True)
+    app_paths.config_file.write_text(
+        "[music]\nconcurrency = 3\n[files]\nconcurrency = 3\n",
+        encoding="utf-8",
+    )
+    library = tmp_path / "library"
+    mix = library / "Mix"
+    mix.mkdir(parents=True)
+    (mix / "Mix.spotdl").write_text("{}", encoding="utf-8")
+    scan = tmp_path / "scan"
+    scan.mkdir()
+
+    music_config = invoke(["music", "sync-all", "--library", str(library), "--dry-run", "--json"])
+    assert parse_json(music_config)["concurrency"] == 3
+    music_env = invoke(
+        ["music", "sync-all", "--library", str(library), "--dry-run", "--json"],
+        env={"HEYBE_MUSIC_CONCURRENCY": "4"},
+    )
+    assert parse_json(music_env)["concurrency"] == 4
+    music_cli = invoke(
+        [
+            "music",
+            "sync-all",
+            "--library",
+            str(library),
+            "--concurrency",
+            "5",
+            "--dry-run",
+            "--json",
+        ],
+        env={"HEYBE_MUSIC_CONCURRENCY": "4"},
+    )
+    assert parse_json(music_cli)["concurrency"] == 5
+
+    files_config = invoke(["files", "duplicates", str(scan), "--json"])
+    assert parse_json(files_config)["concurrency"] == 3
+    files_env = invoke(
+        ["files", "duplicates", str(scan), "--json"],
+        env={"HEYBE_FILES_CONCURRENCY": "4"},
+    )
+    assert parse_json(files_env)["concurrency"] == 4
+    files_cli = invoke(
+        ["files", "duplicates", str(scan), "--concurrency", "5", "--json"],
+        env={"HEYBE_FILES_CONCURRENCY": "4"},
+    )
+    assert parse_json(files_cli)["concurrency"] == 5
 
 
 def test_config_edit_with_fake_editor(invoke, app_paths, tmp_path, make_executable):

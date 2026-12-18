@@ -20,10 +20,16 @@ class MediaSettings(BaseModel):
     concurrency: int = Field(default=2, ge=1, le=32)
 
 
+class FilesSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    concurrency: int = Field(default=2, ge=1, le=32)
+
+
 class MusicSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     library: str = "~/Music"
     cookie_file: str | None = None
+    concurrency: int = Field(default=2, ge=1, le=32)
 
     @field_validator("library")
     @classmethod
@@ -88,6 +94,7 @@ class ToolsSettings(BaseModel):
 class HeybeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     media: MediaSettings = Field(default_factory=MediaSettings)
+    files: FilesSettings = Field(default_factory=FilesSettings)
     music: MusicSettings = Field(default_factory=MusicSettings)
     notify: NotifySettings = Field(default_factory=NotifySettings)
     jobs: JobsSettings = Field(default_factory=JobsSettings)
@@ -97,8 +104,10 @@ class HeybeConfig(BaseModel):
 
 _ENV_OVERRIDES: dict[str, tuple[tuple[str, ...], str]] = {
     "HEYBE_MEDIA_CONCURRENCY": (("media", "concurrency"), "int"),
+    "HEYBE_FILES_CONCURRENCY": (("files", "concurrency"), "int"),
     "HEYBE_MUSIC_LIBRARY": (("music", "library"), "str"),
     "HEYBE_MUSIC_COOKIE_FILE": (("music", "cookie_file"), "str"),
+    "HEYBE_MUSIC_CONCURRENCY": (("music", "concurrency"), "int"),
     "HEYBE_NOTIFY_DISCORD_TIMEOUT": (("notify", "discord_timeout"), "float"),
     "HEYBE_JOBS_DEFAULT_TIMEOUT": (("jobs", "default_timeout"), "int"),
     "HEYBE_JOBS_HISTORY_RETENTION_DAYS": (("jobs", "history_retention_days"), "int"),
@@ -118,11 +127,17 @@ DEFAULT_CONFIG_TOML = """# Heybe configuration
 # Number of media files processed concurrently.
 concurrency = 2
 
+[files]
+# Number of duplicate-file candidates hashed concurrently.
+concurrency = 2
+
 [music]
 # Root folder for spotDL playlist folders and library-wide sync.
 library = "~/Music"
 # Optional cookies.txt exported from https://music.youtube.com for spotDL.
 # cookie_file = "~/cookies.txt"
+# Number of playlist folders synced concurrently by `music sync-all`.
+concurrency = 2
 
 [notify]
 # HTTP timeout in seconds for Discord webhook requests.

@@ -21,16 +21,19 @@ JSON output includes `path`, `limit`, `files` (`path` and `size_bytes`),
 ## `files duplicates`
 
 ```bash
-heybe files duplicates PATH [--json]
+heybe files duplicates PATH [--concurrency N] [--json]
 ```
 
 Find duplicate files beneath `PATH`. Candidates are grouped by file size first
-to avoid hashing unique sizes, then hashed with SHA-256. Symlinks are skipped
-and unreadable entries are counted as skipped.
+to avoid hashing unique sizes, then hashed with SHA-256. Candidate hashing runs
+in bounded parallel workers (`--concurrency` / `-j`, `1`–`32`; defaults to
+`files.concurrency`, `2`), and results remain in deterministic size/path order.
+Symlinks are skipped and unreadable entries are counted as skipped.
 
-JSON output includes `groups` (`size_bytes`, `sha256`, and `files`),
-`total_scanned`, `skipped`, `duplicate_groups`, `duplicate_files`, and
-`reclaimable_bytes`. Use `--verbose` for a summary of reclaimable space.
+JSON output includes `path`, `concurrency`, `groups` (`size_bytes`, `sha256`,
+and `files`), `total_scanned`, `skipped`, `duplicate_groups`,
+`duplicate_files`, and `reclaimable_bytes`. Use `--verbose` for a summary of
+reclaimable space.
 
 ## `files checksum`
 
