@@ -29,7 +29,8 @@ The screen has two panes:
   parameters, and an arguments input with a live command preview.
 
 The Kilim logo is rendered behind the command detail as dim ASCII art. The
-detail text clears the logo cells it covers so parameters stay readable.
+detail text wraps to the available pane width and scrolls when it is longer
+than the pane, keeping its foreground content readable over the logo.
 
 ## Keys
 
@@ -42,7 +43,11 @@ detail text clears the logo cells it covers so parameters stay readable.
 | `Esc` | Clear a focused search, or return focus to the command list |
 | `Enter` in arguments | Run the selected command |
 | `Ctrl+R` | Run the selected command from anywhere |
+| `Tab` | Move focus between the command list, detail pane, arguments, and search |
+| `PageUp` / `PageDown` | Scroll the focused command detail pane |
 | `Ctrl+C` | Quit without running a command |
+
+Long command details also respond to the mouse wheel.
 
 ## Search
 

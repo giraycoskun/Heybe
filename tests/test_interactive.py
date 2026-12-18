@@ -6,6 +6,7 @@ import asyncio
 import json
 
 from rich.text import Text
+from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.widgets import Input, OptionList, Static
 
@@ -21,6 +22,11 @@ def _static_plain(widget: Static) -> str:
     rendered = widget.render()
     assert isinstance(rendered, (Text, Content))
     return rendered.plain
+
+
+def _visible_screen_text(tui: HeybeTUI) -> str:
+    strips = tui.screen._compositor.render_strips(tui.size)
+    return "\n".join(strip.text.rstrip() for strip in strips)
 
 
 def test_collect_commands_shares_typer_tree_metadata():
@@ -48,6 +54,84 @@ def test_ascii_logo_and_detail_canvas():
     assert "hello world" in canvas.plain
     assert "%" in canvas.plain
     assert "@" in canvas.plain
+
+    narrow = compose_logo_canvas(Text("hello world"), width=35, height=12)
+    narrow_lines = narrow.plain.splitlines()
+    assert len(narrow_lines) == 12
+    assert all(len(line) == 35 for line in narrow_lines)
+    assert "hello world" in narrow.plain
+
+
+def test_tui_detail_scrolls_long_command_at_narrow_terminal():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            search = tui.query_one("#search", Input)
+            search.value = "scripts add"
+            await pilot.pause()
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("scripts", "add")
+
+            scroll = tui.query_one("#detail-scroll", VerticalScroll)
+            canvas = tui.query_one("#command-detail", DetailCanvas)
+            rendered = canvas.render()
+            lines = rendered.plain.splitlines()
+            assert len(lines) == canvas.size.height
+            assert all(len(line) <= canvas.size.width for line in lines)
+            assert canvas.size.width <= scroll.scrollable_content_region.width
+            assert scroll.max_scroll_y > 0
+            assert "--force" in rendered.plain
+            assert "Press Enter on a command to" in rendered.plain
+
+            top_screen = _visible_screen_text(tui)
+            assert "scripts / add" in top_screen
+            assert "Press Enter on a command to" not in top_screen
+
+            scroll.scroll_end(animate=False)
+            await pilot.pause()
+            assert scroll.scroll_offset.y == scroll.max_scroll_y
+            assert canvas.region.bottom <= scroll.region.bottom
+            bottom_screen = _visible_screen_text(tui)
+            assert "Press Enter on a command to" in bottom_screen
+
+    asyncio.run(scenario())
+
+
+def test_tui_preserves_arguments_when_reselecting_same_command():
+    async def scenario():
+        tui = HeybeTUI(app)
+        async with tui.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+            arg_input = tui.query_one("#arg-input", Input)
+            assert tui.focused is arg_input
+
+            arg_input.value = "16"
+            await pilot.pause()
+            await pilot.press("escape")
+            await pilot.pause()
+            assert tui.focused is not None
+            assert tui.focused.id == "command-list"
+            assert arg_input.value == "16"
+
+            await pilot.press("enter")
+            await pilot.pause()
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("dev", "secret")
+            assert tui.focused is arg_input
+            assert arg_input.value == "16"
+
+            await pilot.press("escape")
+            await pilot.pause()
+            await pilot.press("down")
+            await pilot.pause()
+            assert tui.selected_command is not None
+            assert tui.selected_command.full_path == ("dev", "uuid")
+            assert arg_input.value == ""
+
+    asyncio.run(scenario())
 
 
 def test_tui_searches_navigates_and_previews_arguments():

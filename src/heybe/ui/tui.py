@@ -8,14 +8,15 @@ from typing import Any, ClassVar
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.geometry import Size
 from textual.widget import Widget
 from textual.widgets import Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from heybe import __version__
 from heybe.core.registry import module_specs
-from heybe.ui.ascii_logo import compose_logo_canvas
+from heybe.ui.ascii_logo import canvas_content_height, compose_logo_canvas
 from heybe.ui.menu import MenuCommand, MenuParam, collect_commands
 
 
@@ -28,7 +29,12 @@ class DetailCanvas(Widget):
 
     def set_content(self, content: Text) -> None:
         self._overlay = content
-        self.refresh()
+        self.clear_cached_dimensions()
+        self.refresh(layout=True)
+
+    def get_content_height(self, container: Size, viewport: Size, width: int) -> int:
+        required = canvas_content_height(self._overlay, width=max(1, width))
+        return max(required, container.height)
 
     def render(self) -> Text:
         width = self.size.width or 58
@@ -131,8 +137,22 @@ class HeybeTUI(App[list[str] | None]):
         border: round #2c3a74;
     }
 
-    #command-detail {
+    #detail-scroll {
         height: 1fr;
+        width: 1fr;
+        background: transparent;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-size-vertical: 1;
+        scrollbar-background: #0a1020;
+        scrollbar-color: #2c3a74;
+        scrollbar-color-hover: #4b5ea1;
+        scrollbar-color-active: #6674ff;
+    }
+
+    #command-detail {
+        width: 1fr;
+        height: auto;
     }
 
     #args-label {
@@ -199,7 +219,8 @@ class HeybeTUI(App[list[str] | None]):
                 yield Input(placeholder="Search commands...", id="search")
                 yield OptionList(id="command-list")
             with Vertical(id="main-panel"):
-                yield DetailCanvas()
+                with VerticalScroll(id="detail-scroll"):
+                    yield DetailCanvas()
                 yield Static(Text("ARGUMENTS", style="bold #9fb0ff"), id="args-label")
                 yield Input(
                     placeholder="Type arguments, then press Enter...",
@@ -288,10 +309,11 @@ class HeybeTUI(App[list[str] | None]):
         self._select_command(visible[0])
 
     def _select_command(self, command: MenuCommand) -> None:
+        changed = self._selected != command
         self._selected = command
         self._update_detail(command)
         args_input = self.query_one("#arg-input", Input)
-        if args_input.value:
+        if changed and args_input.value:
             args_input.value = ""
         required = []
         for param in command.params:
@@ -330,6 +352,7 @@ class HeybeTUI(App[list[str] | None]):
 
     def _update_detail(self, command: MenuCommand | None) -> None:
         detail = self.query_one("#command-detail", DetailCanvas)
+        scroll = self.query_one("#detail-scroll", VerticalScroll)
         if command is None:
             detail.set_content(
                 Text(
@@ -337,6 +360,7 @@ class HeybeTUI(App[list[str] | None]):
                     style="#b5c0df",
                 )
             )
+            scroll.scroll_home(animate=False)
             return
 
         text = Text()
@@ -367,6 +391,7 @@ class HeybeTUI(App[list[str] | None]):
             style="#8794b5",
         )
         detail.set_content(text)
+        scroll.scroll_home(animate=False)
 
     def _update_preview(self) -> None:
         preview = self.query_one("#command-preview", Static)
