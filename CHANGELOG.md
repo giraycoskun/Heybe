@@ -2,7 +2,7 @@
 
 All notable changes to Heybe are documented in this file.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-19
 
 ### Added
 
@@ -72,6 +72,7 @@ All notable changes to Heybe are documented in this file.
 
 - CLI help and command documentation now state config-backed default values for
   media concurrency, music library/cookies, script timeouts, and related options.
+- Bumped the package version to `0.3.0`.
 
 ## [0.2.0] - 2026-12-18
 
