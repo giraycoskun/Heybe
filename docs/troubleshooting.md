@@ -5,7 +5,7 @@
 | `Required executable '...' was not found` | Optional tool is not on `PATH`. Install it or set its path in `[tools]` or `HEYBE_TOOLS_*`; check with `heybe tools doctor`. |
 | `Output file already exists` | Pass `--overwrite` or choose another `--output` path. Heybe never overwrites media outputs by default. |
 | Music library does not exist | Create the folder or set `music.library` with `heybe config set music.library PATH`, `HEYBE_MUSIC_LIBRARY`, or `--library`. `music create` creates the library when needed. |
-| Playlist folder already exists | Update it with `heybe music sync NAME` or choose a different playlist name. |
+| Playlist folder already exists | Approve overwriting when prompted, pass `--overwrite` to replace it and its contents, or update it with `heybe music sync NAME`. Non-interactive runs without `--overwrite` leave it untouched. |
 | Cookie file does not exist | Export a Netscape `cookies.txt` from `https://music.youtube.com` and set `music.cookie_file` with `heybe config set music.cookie_file PATH`, `HEYBE_MUSIC_COOKIE_FILE`, or `--cookie-file`. |
 | `spotDL exited with code ...` | Check `heybe tools doctor`, refresh the YouTube Music cookie file, and verify network access. Use `heybe music sync-all --dry-run --verbose` to inspect commands. |
 | Configuration error | Run `heybe config validate`; the error names the file and offending key. Use `heybe config set KEY VALUE` to fix a value, or `heybe config unset KEY` to reset it. Missing config files use defaults. |

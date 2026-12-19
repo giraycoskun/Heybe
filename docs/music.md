@@ -53,7 +53,7 @@ folder as its working directory and uses the output template
 ## `music create`
 
 ```bash
-heybe music create NAME QUERY [--library PATH] [--cookie-file PATH] [--notify]
+heybe music create NAME QUERY [--library PATH] [--cookie-file PATH] [--overwrite] [--notify]
 ```
 
 Validate `NAME` as a single folder name (1–120 characters, no leading dot,
@@ -66,9 +66,14 @@ spotdl sync QUERY --output "{artists} - {title}.{output-ext}" \
   [--cookie-file PATH]
 ```
 
-An existing playlist folder is never overwritten; use `music sync NAME`
-instead. If the initial sync fails before producing files, an empty newly
-created folder is removed.
+If `<library>/<NAME>/` already exists, `music create` asks for approval before
+reusing it. Approving clears the folder contents and runs the new sync; declining
+leaves the folder untouched and exits `2`. `--overwrite` approves replacing the
+folder explicitly for scripts, `--json`, and `--no-input` runs without a prompt.
+A file or symbolic link at the playlist path is refused. `--dry-run` previews
+the overwrite without prompting or deleting anything. If the initial sync fails
+on a newly created folder, an empty folder is removed; an overwritten existing
+folder is left in place for inspection.
 
 ## `music sync`
 
@@ -215,16 +220,18 @@ heybe music sync-all --json
 heybe music sync-device --dry-run
 ```
 
-- `--dry-run` previews commands without creating folders or running spotDL.
+- `--dry-run` previews commands without creating folders, clearing existing
+  playlist folders, or running spotDL.
 - Human runs stream spotDL output and show a progress bar with elapsed time for
   playlist syncs; `--quiet` suppresses informational output and progress.
 - `--json`, `--quiet`, `--dry-run`, `--no-color`, and redirected stderr disable
   progress bars.
 - `music create`, `music sync`, and `music sync-all` JSON output has
-  `operation`, `library`, `dry_run`, `concurrency`, `count`, and `results`.
-  Each result includes `playlist`, `folder`, `sync_file`, `ok`, `returncode`,
-  `duration_seconds`, `error`, `hint`, `exit_code`, and a redacted `command`.
-  `music sync-device` uses the device report fields described above.
+  `operation`, `library`, `dry_run`, `overwrite`, `concurrency`, `count`, and
+  `results`. Each result includes `playlist`, `folder`, `sync_file`, `ok`,
+  `returncode`, `duration_seconds`, `error`, `hint`, `exit_code`, and a
+  redacted `command`. `music sync-device` uses the device report fields
+  described above.
 - Missing spotDL exits `3`; validation or usage errors exit `2`; spotDL
   failures exit `1`.
 - `--notify` sends an ntfy completion notification through the configured

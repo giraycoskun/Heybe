@@ -16,8 +16,10 @@ from heybe.core.typer_utils import (
 from heybe.integrations.spotdl import SpotDLAdapter
 from heybe.modules.music.device import DeviceSyncReport, sync_device
 from heybe.modules.music.service import (
+    PlaylistFolderExistsError,
     SyncReport,
     create_playlist,
+    prepare_create_playlist,
     sync_library,
     sync_playlist,
 )
@@ -51,6 +53,19 @@ def _output_callback(runtime: Any) -> Callable[[str, str], None] | None:
     return _on_output
 
 
+def _confirm_overwrite(runtime: Any, folder: Path) -> bool:
+    from rich.markup import escape
+    from rich.prompt import Confirm
+
+    question = escape(
+        f"Playlist folder already exists: {folder}. Overwrite it and remove its existing contents?"
+    )
+    try:
+        return bool(Confirm.ask(question, default=False, console=runtime.output.stderr_console))
+    except EOFError:
+        return False
+
+
 def _emit_report(runtime: Any, report: SyncReport) -> None:
     if runtime.json_output:
         runtime.output.emit_json(report.to_dict())
@@ -68,10 +83,16 @@ def _emit_report(runtime: Any, report: SyncReport) -> None:
     for result in report.results:
         if result.ok and result.dry_run:
             if report.operation == "create":
-                runtime.output.line(
-                    f"[dry-run] Would create playlist folder '{result.playlist}' and sync "
-                    f"with spotDL: {result.sync_file}"
-                )
+                if report.overwrite:
+                    runtime.output.line(
+                        f"[dry-run] Would overwrite playlist folder '{result.playlist}' and sync "
+                        f"with spotDL: {result.sync_file}"
+                    )
+                else:
+                    runtime.output.line(
+                        f"[dry-run] Would create playlist folder '{result.playlist}' and sync "
+                        f"with spotDL: {result.sync_file}"
+                    )
             else:
                 runtime.output.line(
                     f"[dry-run] Would sync playlist '{result.playlist}': {result.sync_file}"
@@ -79,9 +100,14 @@ def _emit_report(runtime: Any, report: SyncReport) -> None:
             runtime.output.debug(f"Command: {format_command(result.command)}")
         elif result.ok:
             if report.operation == "create":
-                runtime.output.success(
-                    f"Created and synced playlist '{result.playlist}': {result.sync_file}"
-                )
+                if report.overwrite:
+                    runtime.output.success(
+                        f"Overwrote and synced playlist '{result.playlist}': {result.sync_file}"
+                    )
+                else:
+                    runtime.output.success(
+                        f"Created and synced playlist '{result.playlist}': {result.sync_file}"
+                    )
             else:
                 runtime.output.success(f"Synced playlist '{result.playlist}': {result.sync_file}")
         else:
@@ -187,6 +213,13 @@ def _create_app() -> typer.Typer:
                 help="YouTube Music cookies.txt file. Defaults to music.cookie_file.",
             ),
         ] = None,
+        overwrite: Annotated[
+            bool,
+            typer.Option(
+                "--overwrite",
+                help="Overwrite an existing playlist folder and its contents without prompting.",
+            ),
+        ] = False,
         notify: Annotated[
             bool,
             typer.Option("--notify", help="Send an ntfy notification when this task finishes."),
@@ -198,17 +231,36 @@ def _create_app() -> typer.Typer:
         with task_notification(runtime, enabled=notify, task="music create"):
 
             def action() -> SyncReport:
+                library_value = _library_value(runtime, library)
+                cookie_value = _cookie_value(runtime, cookie_file)
+                spotdl = _spotdl_adapter(runtime)
+                plan = prepare_create_playlist(
+                    name,
+                    query,
+                    library=library_value,
+                    cookie_file=cookie_value,
+                    spotdl=spotdl,
+                    dry_run=runtime.dry_run,
+                )
+                approved_overwrite = overwrite
+                if plan.folder_exists and not runtime.dry_run and not approved_overwrite:
+                    if runtime.json_output or runtime.no_input:
+                        raise PlaylistFolderExistsError(plan.folder, plan.playlist)
+                    approved_overwrite = _confirm_overwrite(runtime, plan.folder)
+                    if not approved_overwrite:
+                        raise PlaylistFolderExistsError(plan.folder, plan.playlist)
                 with runtime.output.progress(
                     f"Syncing playlist '{name}'", total=1, transient=True
                 ) as progress:
                     return create_playlist(
                         name,
                         query,
-                        library=_library_value(runtime, library),
-                        cookie_file=_cookie_value(runtime, cookie_file),
-                        spotdl=_spotdl_adapter(runtime),
+                        library=library_value,
+                        cookie_file=cookie_value,
+                        spotdl=spotdl,
                         runner=runtime.processes,
                         dry_run=runtime.dry_run,
+                        overwrite=approved_overwrite,
                         on_output=_output_callback(runtime),
                         on_total=progress.set_total,
                         on_complete=lambda _result: progress.advance(),

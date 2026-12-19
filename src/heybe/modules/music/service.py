@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -76,6 +77,7 @@ class SyncReport:
     dry_run: bool
     results: tuple[SyncResult, ...]
     concurrency: int = 1
+    overwrite: bool = False
 
     @property
     def exit_code(self) -> int:
@@ -89,10 +91,40 @@ class SyncReport:
             "operation": self.operation,
             "library": self.library,
             "dry_run": self.dry_run,
+            "overwrite": self.overwrite,
             "concurrency": self.concurrency,
             "count": len(self.results),
             "results": [result.to_dict() for result in self.results],
         }
+
+
+@dataclass(frozen=True)
+class PlaylistCreatePlan:
+    """Validated inputs and destination paths for ``music create``."""
+
+    playlist: str
+    query: str
+    library: Path
+    folder: Path
+    sync_file: Path
+    cookie_file: Path | None
+    executable: str
+    folder_exists: bool
+
+
+class PlaylistFolderExistsError(UsageError):
+    """An existing playlist folder needs approval before it is overwritten."""
+
+    def __init__(self, folder: Path, playlist: str) -> None:
+        self.folder = folder
+        self.playlist = playlist
+        super().__init__(
+            f"Playlist folder already exists: {folder}",
+            hint=(
+                "Approve overwriting it when prompted, pass --overwrite, or use "
+                f"'heybe music sync {playlist}' to update it in place."
+            ),
+        )
 
 
 def validate_playlist_name(name: str) -> str:
@@ -266,6 +298,55 @@ def _run_sync_target(
     )
 
 
+def prepare_create_playlist(
+    name: str,
+    query: str,
+    *,
+    library: str | Path,
+    cookie_file: str | Path | None = None,
+    spotdl: SpotDLAdapter,
+    dry_run: bool = False,
+) -> PlaylistCreatePlan:
+    """Validate creation inputs and describe the target playlist folder."""
+
+    cleaned_name = validate_playlist_name(name)
+    cleaned_query = validate_query(query)
+    library_path = resolve_library_path(library)
+    folder = library_path / cleaned_name
+    folder_exists = folder.exists() or folder.is_symlink()
+    if folder_exists:
+        if folder.is_symlink():
+            raise UsageError(
+                f"Playlist path must not be a symbolic link: {folder}",
+                hint="Use a real folder inside the music library or choose another playlist name.",
+            )
+        if not folder.is_dir():
+            raise UsageError(
+                f"Playlist path is not a directory: {folder}",
+                hint="Choose another playlist name or remove the existing file.",
+            )
+    cookie = resolve_cookie_file(cookie_file)
+    executable = _spotdl_executable(spotdl, dry_run=dry_run)
+    return PlaylistCreatePlan(
+        playlist=cleaned_name,
+        query=cleaned_query,
+        library=library_path,
+        folder=folder,
+        sync_file=folder / f"{cleaned_name}.spotdl",
+        cookie_file=cookie,
+        executable=executable,
+        folder_exists=folder_exists,
+    )
+
+
+def _clear_playlist_folder(folder: Path) -> None:
+    for child in sorted(folder.iterdir(), key=lambda item: item.name):
+        if child.is_symlink() or not child.is_dir():
+            child.unlink()
+        else:
+            shutil.rmtree(child)
+
+
 def create_playlist(
     name: str,
     query: str,
@@ -275,45 +356,51 @@ def create_playlist(
     spotdl: SpotDLAdapter,
     runner: ProcessRunner,
     dry_run: bool = False,
+    overwrite: bool = False,
     on_output: Callable[[str, str], None] | None = None,
     on_total: Callable[[int], None] | None = None,
     on_complete: Callable[[SyncResult], None] | None = None,
     cancel_event: threading.Event | None = None,
 ) -> SyncReport:
-    cleaned_name = validate_playlist_name(name)
-    cleaned_query = validate_query(query)
-    library_path = resolve_library_path(library)
-    folder = library_path / cleaned_name
-    if folder.exists():
-        raise UsageError(
-            f"Playlist folder already exists: {folder}",
-            hint=f"Run 'heybe music sync {cleaned_name}' or choose another playlist name.",
-        )
+    plan = prepare_create_playlist(
+        name,
+        query,
+        library=library,
+        cookie_file=cookie_file,
+        spotdl=spotdl,
+        dry_run=dry_run,
+    )
+    overwriting = plan.folder_exists
+    if overwriting and not overwrite and not dry_run:
+        raise PlaylistFolderExistsError(plan.folder, plan.playlist)
 
-    cookie = resolve_cookie_file(cookie_file)
-    executable = _spotdl_executable(spotdl, dry_run=dry_run)
     if on_total is not None:
         on_total(1)
-    sync_file = folder / f"{cleaned_name}.spotdl"
     created_folder = False
     if not dry_run:
         try:
-            library_path.mkdir(parents=True, exist_ok=True)
-            folder.mkdir()
-            created_folder = True
+            plan.library.mkdir(parents=True, exist_ok=True)
+            if overwriting:
+                _clear_playlist_folder(plan.folder)
+            else:
+                plan.folder.mkdir()
+                created_folder = True
         except FileExistsError as exc:
-            raise UsageError(f"Playlist folder already exists: {folder}") from exc
+            raise PlaylistFolderExistsError(plan.folder, plan.playlist) from exc
         except OSError as exc:
-            raise HeybeError(f"Could not create playlist folder {folder}: {exc}") from exc
+            action = "overwrite" if overwriting else "create"
+            raise HeybeError(
+                f"Could not {action} playlist folder {plan.folder}: {redact_text(str(exc))}"
+            ) from exc
 
-    target = SyncTarget(folder=folder, sync_file=sync_file)
+    target = SyncTarget(folder=plan.folder, sync_file=plan.sync_file)
     result = _run_sync_target(
         target,
-        query=cleaned_query,
-        cookie_file=cookie,
+        query=plan.query,
+        cookie_file=plan.cookie_file,
         spotdl=spotdl,
         runner=runner,
-        executable=executable,
+        executable=plan.executable,
         dry_run=dry_run,
         on_output=on_output,
         cancel_event=cancel_event,
@@ -322,15 +409,16 @@ def create_playlist(
         on_complete(result)
     if not result.ok and created_folder:
         try:
-            if not sync_file.exists() and not any(folder.iterdir()):
-                folder.rmdir()
+            if not plan.sync_file.exists() and not any(plan.folder.iterdir()):
+                plan.folder.rmdir()
         except OSError:
             pass
     return SyncReport(
         operation="create",
-        library=str(library_path),
+        library=str(plan.library),
         dry_run=dry_run,
         results=(result,),
+        overwrite=overwriting,
     )
 
 

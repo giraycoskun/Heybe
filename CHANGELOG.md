@@ -6,6 +6,11 @@ All notable changes to Heybe are documented in this file.
 
 ### Added
 
+- `music create` can reuse an existing playlist directory after explicit
+  approval: interactive runs prompt before overwriting, non-interactive runs
+  require `--overwrite`, and `--dry-run` previews the replacement without
+  prompting or deleting anything. A non-directory file or symbolic link at the
+  playlist path is refused.
 - Grouped TUI main menu: the first screen lists built-in command groups, and
   selecting a group shows its commands and detailed command pane.
 - TUI parameter details now show default values for optional parameters,

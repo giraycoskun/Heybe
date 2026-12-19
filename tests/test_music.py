@@ -155,6 +155,7 @@ def test_music_create_json_human_and_args(invoke: Any, music_env: MusicEnv) -> N
     assert payload["operation"] == "create"
     assert payload["library"] == str(music_env.library.resolve())
     assert payload["dry_run"] is False
+    assert payload["overwrite"] is False
     assert payload["concurrency"] == 1
     assert payload["count"] == 1
 
@@ -291,6 +292,214 @@ def test_music_create_validation_errors_and_failure_cleanup(
     assert str(music_env.cookie.resolve()) not in failed.stdout
     assert str(music_env.cookie.resolve()) not in failed.stderr
     assert not (music_env.library / "Broken").exists()
+
+
+def test_music_create_existing_folder_requires_approval_and_overwrites(
+    invoke: Any, music_env: MusicEnv
+) -> None:
+    folder = music_env.library / "Existing Mix"
+    nested = folder / "old"
+    nested.mkdir(parents=True)
+    old_track = nested / "old.mp3"
+    old_track.write_bytes(b"old")
+    old_notes = folder / "notes.txt"
+    old_notes.write_text("old", encoding="utf-8")
+    old_sync = folder / "Existing Mix.spotdl"
+    old_sync.write_text("stale", encoding="utf-8")
+    url = "https://open.spotify.com/playlist/abc"
+
+    denied = invoke(
+        ["music", "create", "Existing Mix", url],
+        env=music_env.env,
+        input="n\n",
+    )
+    assert denied.exit_code == 2
+    assert "Overwrite" in denied.output
+    assert "already exists" in denied.stderr
+    assert old_track.read_bytes() == b"old"
+    assert old_notes.read_text(encoding="utf-8") == "old"
+    assert old_sync.read_text(encoding="utf-8") == "stale"
+    assert not music_env.log.exists()
+
+    approved = invoke(
+        ["music", "create", "Existing Mix", url],
+        env=music_env.env,
+        input="y\n",
+    )
+    assert approved.exit_code == 0, approved.stderr
+    assert "Overwrote and synced playlist 'Existing Mix'" in approved.stdout
+    assert not nested.exists()
+    assert not old_notes.exists()
+    assert old_sync.is_file()
+    assert old_sync.read_text(encoding="utf-8").startswith('{"type":"sync"')
+    calls = _read_log(music_env.log)
+    assert len(calls) == 1
+    assert calls[0].cwd == str(folder.resolve())
+
+
+def test_music_create_overwrite_flag_and_noninteractive_guards(
+    invoke: Any, music_env: MusicEnv
+) -> None:
+    folder = music_env.library / "NonInteractive"
+    folder.mkdir(parents=True)
+    marker = folder / "marker.txt"
+    marker.write_text("keep", encoding="utf-8")
+    url = "https://open.spotify.com/playlist/abc"
+
+    json_existing = invoke(
+        ["music", "create", "NonInteractive", url, "--json"],
+        env=music_env.env,
+    )
+    assert json_existing.exit_code == 2
+    assert "already exists" in json_existing.stderr
+    assert "remove its existing contents" not in json_existing.output
+    assert marker.read_text(encoding="utf-8") == "keep"
+    assert not music_env.log.exists()
+
+    no_input = invoke(
+        ["music", "create", "NonInteractive", url, "--no-input"],
+        env=music_env.env,
+    )
+    assert no_input.exit_code == 2
+    assert "already exists" in no_input.stderr
+    assert "remove its existing contents" not in no_input.output
+    assert marker.read_text(encoding="utf-8") == "keep"
+    assert not music_env.log.exists()
+
+    overwritten = invoke(
+        ["music", "create", "NonInteractive", url, "--overwrite", "--json"],
+        env=music_env.env,
+    )
+    assert overwritten.exit_code == 0, overwritten.stderr
+    payload = parse_json(overwritten)
+    assert payload["overwrite"] is True
+    assert "remove its existing contents" not in overwritten.output
+    assert not marker.exists()
+    assert (folder / "NonInteractive.spotdl").is_file()
+    assert len(_read_log(music_env.log)) == 1
+
+
+def test_music_create_dry_run_existing_folder_previews_overwrite(
+    invoke: Any, music_env: MusicEnv
+) -> None:
+    folder = music_env.library / "Preview Existing"
+    folder.mkdir(parents=True)
+    marker = folder / "marker.txt"
+    marker.write_text("keep", encoding="utf-8")
+    url = "https://open.spotify.com/playlist/abc"
+
+    preview = invoke(
+        ["music", "create", "Preview Existing", url, "--dry-run", "--json"],
+        env=music_env.env,
+    )
+    assert preview.exit_code == 0, preview.stderr
+    payload = parse_json(preview)
+    assert payload["dry_run"] is True
+    assert payload["overwrite"] is True
+    assert payload["results"][0]["dry_run"] is True
+    assert marker.read_text(encoding="utf-8") == "keep"
+    assert not music_env.log.exists()
+
+    human = invoke(
+        ["music", "create", "Preview Existing", url, "--dry-run"],
+        env=music_env.env,
+    )
+    assert human.exit_code == 0, human.stderr
+    assert "[dry-run] Would overwrite playlist folder 'Preview Existing'" in human.stdout
+    assert "remove its existing contents" not in human.output
+    assert marker.read_text(encoding="utf-8") == "keep"
+    assert not music_env.log.exists()
+
+
+def test_music_create_rejects_existing_file_or_symlink_even_with_overwrite(
+    invoke: Any, music_env: MusicEnv, tmp_path: Path
+) -> None:
+    music_env.library.mkdir(parents=True, exist_ok=True)
+    blocker = music_env.library / "NotAFolder"
+    blocker.write_text("keep", encoding="utf-8")
+    url = "https://open.spotify.com/playlist/abc"
+
+    file_result = invoke(
+        ["music", "create", "NotAFolder", url, "--overwrite", "--json"],
+        env=music_env.env,
+    )
+    assert file_result.exit_code == 2
+    assert "not a directory" in file_result.stderr
+    assert blocker.read_text(encoding="utf-8") == "keep"
+    assert not music_env.log.exists()
+
+    target = tmp_path / "linked-playlist"
+    target.mkdir()
+    keep = target / "keep.mp3"
+    keep.write_bytes(b"keep")
+    link = music_env.library / "Linked"
+    link.symlink_to(target, target_is_directory=True)
+    link_result = invoke(
+        ["music", "create", "Linked", url, "--overwrite"],
+        env=music_env.env,
+    )
+    assert link_result.exit_code == 2
+    assert "symbolic link" in link_result.stderr
+    assert link.is_symlink()
+    assert keep.read_bytes() == b"keep"
+    assert not music_env.log.exists()
+
+
+def test_music_create_service_overwrite_and_dry_run(music_env: MusicEnv, tmp_path: Path) -> None:
+    import os
+
+    from heybe.core.process import ProcessRunner
+    from heybe.integrations.spotdl import SpotDLAdapter
+
+    library = tmp_path / "service-library"
+    folder = library / "Mix"
+    folder.mkdir(parents=True)
+    old = folder / "old.txt"
+    old.write_text("old", encoding="utf-8")
+    runner = ProcessRunner(base_env={**os.environ, **music_env.env})
+    spotdl = SpotDLAdapter(runner=runner, path_override=str(music_env.spotdl))
+
+    plan = music_service.prepare_create_playlist(
+        "Mix",
+        "playlist:mix",
+        library=library,
+        spotdl=spotdl,
+    )
+    assert plan.folder_exists is True
+    with pytest.raises(music_service.PlaylistFolderExistsError):
+        music_service.create_playlist(
+            "Mix",
+            "playlist:mix",
+            library=library,
+            spotdl=spotdl,
+            runner=runner,
+        )
+    assert old.exists()
+
+    preview = music_service.create_playlist(
+        "Mix",
+        "playlist:mix",
+        library=library,
+        spotdl=spotdl,
+        runner=runner,
+        dry_run=True,
+    )
+    assert preview.overwrite is True
+    assert preview.to_dict()["overwrite"] is True
+    assert old.exists()
+
+    report = music_service.create_playlist(
+        "Mix",
+        "playlist:mix",
+        library=library,
+        spotdl=spotdl,
+        runner=runner,
+        overwrite=True,
+    )
+    assert report.overwrite is True
+    assert report.results[0].ok is True
+    assert not old.exists()
+    assert (folder / "Mix.spotdl").is_file()
 
 
 def test_music_sync_single_cli_overrides_and_multiple_files(
